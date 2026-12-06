@@ -2,8 +2,10 @@ import React, { useState, useEffect } from "react";
 import MonthSelector from "../components/MonthSelector";
 import PageHeader from "../components/PageHeader";
 import MoneyAnalyzer from "../components/MoneyAnalyzer";
-import { GoldCoinStackSVG, MoneyGrowthSVG, FinancialShieldSVG, DiamondWealthSVG } from "../components/MoneyIcons";
+import EmptyState from "../components/EmptyState";
+import Skeleton from "../components/Skeleton";
 import { isDateInPeriod } from "../utils/dateUtils";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import {
   PieChart,
   Pie,
@@ -20,12 +22,29 @@ import {
   PolarRadiusAxis,
   XAxis,
   YAxis,
-  CartesianGrid
+  CartesianGrid,
 } from "recharts";
 
-const COLORS = ["#d946ef", "#10b981", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#06b6d4"];
+const CHART_COLORS = [
+  "#1B4D3E",
+  "#C44D2D",
+  "#2D6A4F",
+  "#D97706",
+  "#2B5B84",
+  "#6D597A",
+  "#595D62",
+  "#8C4A32",
+];
 
-function Reports({ expenses = [], month: propMonth, currency = "$", budget = 0 }) {
+function Reports({
+  expenses = [],
+  isExpensesLoaded = true,
+  syncError = "",
+  retrySync,
+  month: propMonth,
+  currency = "₹",
+  budget = 0,
+}) {
   const [month, setMonth] = useState(propMonth || new Date().toISOString().slice(0, 7));
   const [prevPropMonth, setPrevPropMonth] = useState(propMonth);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
@@ -41,23 +60,26 @@ function Reports({ expenses = [], month: propMonth, currency = "$", budget = 0 }
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-
-  // Filter expenses using robust date utility
   const periodExpenses = expenses.filter((exp) => isDateInPeriod(exp.date, month));
   const periodTotal = periodExpenses.reduce((sum, exp) => sum + Number(exp.amount), 0);
   const total = expenses.reduce((sum, exp) => sum + Number(exp.amount), 0);
 
-  // Pie chart data (Category Breakdown)
+  let effectiveBudget = budget;
+  if (month && month !== "All") {
+    const parts = month.split("-");
+    if (parts.length === 1) effectiveBudget = budget * 12;
+    else if (parts[1].startsWith("Q")) effectiveBudget = budget * 3;
+  }
+
   const categoryTotals = periodExpenses.reduce((acc, e) => {
     const cat = e.category || "Other";
     acc[cat] = (acc[cat] || 0) + Number(e.amount);
     return acc;
   }, {});
   const pieData = Object.entries(categoryTotals)
-     .map(([name, value]) => ({ name, value }))
-     .sort((a, b) => b.value - a.value);
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value);
 
-  // Trend data grouped by date
   const dailyTotals = {};
   periodExpenses.forEach((exp) => {
     if (exp.date) {
@@ -68,24 +90,29 @@ function Reports({ expenses = [], month: propMonth, currency = "$", budget = 0 }
 
   const timeData = Object.entries(dailyTotals)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, total]) => {
-        const d = new Date(date);
-        return {
-           date: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-           fullDate: date,
-           total
-        };
+    .map(([date, dayTotal]) => {
+      const d = new Date(date);
+      return {
+        date: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+        fullDate: date,
+        total: dayTotal,
+      };
     });
 
-  // Radar chart data (Weekly Habit Analyzer)
   const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const weekdayTotals = {
-    "Monday": 0, "Tuesday": 0, "Wednesday": 0, "Thursday": 0, "Friday": 0, "Saturday": 0, "Sunday": 0
+    Monday: 0,
+    Tuesday: 0,
+    Wednesday: 0,
+    Thursday: 0,
+    Friday: 0,
+    Saturday: 0,
+    Sunday: 0,
   };
 
   periodExpenses.forEach((exp) => {
     if (exp.date) {
-      const [y, m, d] = exp.date.split('-');
+      const [y, m, d] = exp.date.split("-");
       const dateObj = new Date(y, m - 1, d);
       const dayName = weekdays[dateObj.getDay()];
       if (weekdayTotals[dayName] !== undefined) {
@@ -94,128 +121,194 @@ function Reports({ expenses = [], month: propMonth, currency = "$", budget = 0 }
     }
   });
 
-  const radarData = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map(day => ({
-    subject: day.slice(0, 3), // e.g. Mon, Tue
-    amount: weekdayTotals[day]
-  }));
+  const radarData = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map(
+    (day) => ({
+      subject: day.slice(0, 3),
+      amount: weekdayTotals[day],
+    })
+  );
 
   return (
-    <div className="page-container" style={{ paddingBottom: "100px" }}>
+    <div className="page-container">
       <PageHeader
         eyebrow="Analytics"
-        title="Reports & patterns"
-        subtitle="Charts, category splits, and weekly habits for the period you choose."
+        title="Reports & habits"
+        subtitle="Daily spend trajectory, category distribution, and weekday spending patterns."
       />
 
-      {/* Summary Cards Row */}
-      <div className="stats-grid" style={{ marginBottom: "32px" }}>
-        <div className="card" style={{ overflow: "visible", position: "relative", zIndex: 10 }}>
+      {syncError && (
+        <div className="status-banner status-banner-error" role="alert">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+            <AlertTriangle size={18} aria-hidden="true" />
+            <span>{syncError}</span>
+          </span>
+          {retrySync && (
+            <button type="button" className="btn-secondary" onClick={retrySync}>
+              <RefreshCw size={15} aria-hidden="true" />
+              <span>Retry</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Summary Row */}
+      <div className="stats-grid">
+        <div className="card card-static" style={{ zIndex: 50 }}>
           <MonthSelector
-            label="Analysis Period"
+            label="Analysis period"
             value={month}
             onChange={(val) => setMonth(val)}
             options={[{ label: "Full History", value: "All" }]}
           />
         </div>
-        <div className="card glass-effect" style={{ borderTop: "4px solid var(--primary)", position: "relative", overflow: "hidden" }}>
-          <div style={{ position: "absolute", right: "-10px", bottom: "-10px", opacity: 0.15, pointerEvents: "none" }}>
-            <GoldCoinStackSVG size={80} />
-          </div>
-          <h3 className="card-label">Period Volume</h3>
-          <p className="stats-value primary">{currency}{periodTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+
+        <div className="card card-static" style={{ borderLeft: "4px solid var(--primary)" }}>
+          <h3 className="card-label">Period volume</h3>
+          {!isExpensesLoaded ? (
+            <Skeleton style={{ width: "60%", height: "34px", marginBottom: "8px" }} />
+          ) : (
+            <p className="stats-value primary">
+              {currency}
+              {periodTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </p>
+          )}
           <p className="card-subtext">Across {periodExpenses.length} transactions</p>
         </div>
-        <div className="card glass-effect" style={{ borderTop: "4px solid var(--success)", position: "relative", overflow: "hidden" }}>
-          <div style={{ position: "absolute", right: "-10px", bottom: "-10px", opacity: 0.15, pointerEvents: "none" }}>
-            <MoneyGrowthSVG size={80} />
-          </div>
-          <h3 className="card-label">Lifetime Total</h3>
-          <p className="stats-value success">{currency}{total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
-          <p className="card-subtext">Total spending logged</p>
+
+        <div className="card card-static" style={{ borderLeft: "4px solid var(--accent)" }}>
+          <h3 className="card-label">Lifetime total</h3>
+          {!isExpensesLoaded ? (
+            <Skeleton style={{ width: "60%", height: "34px", marginBottom: "8px" }} />
+          ) : (
+            <p className="stats-value">
+              {currency}
+              {total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </p>
+          )}
+          <p className="card-subtext">All recorded entries ({expenses.length})</p>
         </div>
       </div>
 
-      {/* Money Analyzer Intelligence Suite */}
-      <MoneyAnalyzer expenses={expenses} budget={budget} currency={currency} month={month} />
+      {/* Money Analyzer */}
+      <MoneyAnalyzer
+        expenses={expenses}
+        isExpensesLoaded={isExpensesLoaded}
+        budget={effectiveBudget}
+        currency={currency}
+        month={month}
+      />
 
-      {/* Main Trends Chart */}
-      <div className="card chart-main-card glass-effect">
-        <h3 className="card-title">Cumulative Spending Trend</h3>
-        {timeData.length > 0 ? (
-            <div className="chart-container" style={{ height: "350px", marginTop: "20px" }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={timeData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
-                  <YAxis axisLine={false} tickLine={false} tickFormatter={(val) => `${currency}${val}`} tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
-                  <Tooltip
-                    formatter={(value) => [`${currency}${parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2 })}`, 'Total Spend']}
-                    contentStyle={{
-                      backgroundColor: 'var(--bg-card)',
-                      border: '1px solid var(--border)',
-                      borderRadius: '12px',
-                      color: 'var(--text-main)',
-                      boxShadow: '0 10px 20px rgba(0,0,0,0.3)',
-                      fontWeight: '700'
-                    }}
-                    itemStyle={{ color: 'var(--primary)', fontWeight: '900' }}
-                  />
-                  <Area type="monotone" dataKey="total" stroke="var(--primary)" strokeWidth={3} fillOpacity={1} fill="url(#colorTotal)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+      {/* Trend Chart */}
+      <div className="card chart-main-card card-static">
+        <h3 className="card-title">Daily spending trend</h3>
+        {!isExpensesLoaded ? (
+          <div style={{ height: "320px", display: "flex", alignItems: "flex-end", gap: "12px" }}>
+            {[35, 65, 50, 85, 40, 75, 55, 60].map((h, i) => (
+              <Skeleton key={i} style={{ flex: 1, height: `${h}%` }} />
+            ))}
+          </div>
+        ) : timeData.length > 0 ? (
+          <div className="chart-container" style={{ height: "320px" }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={timeData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: "var(--text-muted)", fontSize: 12 }} />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(val) => `${currency}${val}`}
+                  tick={{ fill: "var(--text-muted)", fontSize: 12 }}
+                />
+                <Tooltip
+                  formatter={(value) => [
+                    `${currency}${parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                    "Spent",
+                  ]}
+                  contentStyle={{
+                    backgroundColor: "var(--bg-card)",
+                    border: "1px solid var(--border-strong)",
+                    borderRadius: "10px",
+                    color: "var(--text-main)",
+                    boxShadow: "var(--shadow-md)",
+                    fontWeight: 600,
+                  }}
+                  itemStyle={{ color: "var(--primary)", fontWeight: 700 }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="total"
+                  stroke="var(--primary)"
+                  strokeWidth={2.5}
+                  fillOpacity={1}
+                  fill="url(#colorTotal)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
         ) : (
-            <div className="empty-chart" style={{ height: "350px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)" }}>
-              No trend data for this period
-            </div>
+          <EmptyState
+            type="reports"
+            title="No trend data for this period"
+            subtitle="Choose another month or log expenses to generate the spending timeline."
+            hideAction
+          />
         )}
       </div>
 
       <div className="charts-grid">
-        {/* Category Breakdown */}
-        <div className="card glass-effect">
-          <h3 className="card-title">Expense Distribution</h3>
-          {pieData.length === 0 ? (
-            <div className="empty-chart" style={{ height: "300px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)" }}>
-              <p>No data available</p>
+        <div className="card card-static">
+          <h3 className="card-title">Category breakdown</h3>
+          {!isExpensesLoaded ? (
+            <div style={{ height: "280px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Skeleton variant="circle" style={{ width: "180px", height: "180px" }} />
             </div>
+          ) : pieData.length === 0 ? (
+            <EmptyState
+              type="reports"
+              title="No category data"
+              subtitle="Log transactions in this period to break down spending by category."
+              hideAction
+            />
           ) : (
-            <div className="chart-container" style={{ height: "300px", marginTop: "20px" }}>
+            <div className="chart-container" style={{ height: "300px" }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={pieData}
                     cx="50%"
                     cy="50%"
-                    innerRadius={65}
-                    outerRadius={100}
-                    paddingAngle={6}
+                    innerRadius={62}
+                    outerRadius={96}
+                    paddingAngle={4}
                     dataKey="value"
                     stroke="none"
                     label={isMobile ? false : ({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                    labelLine={isMobile ? false : { stroke: 'var(--text-muted)', strokeWidth: 1 }}
+                    labelLine={isMobile ? false : { stroke: "var(--text-muted)", strokeWidth: 1 }}
                   >
                     {pieData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} cornerRadius={4} />
+                      <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(value) => [`${currency}${parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2 })}`, 'Volume']}
+                    formatter={(value) => [
+                      `${currency}${parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                      "Total",
+                    ]}
                     contentStyle={{
-                      backgroundColor: 'var(--bg-card)',
-                      border: '1px solid var(--border)',
-                      borderRadius: '12px',
-                      color: 'var(--text-main)',
-                      boxShadow: '0 10px 20px rgba(0,0,0,0.3)',
-                      fontWeight: '700'
+                      backgroundColor: "var(--bg-card)",
+                      border: "1px solid var(--border-strong)",
+                      borderRadius: "10px",
+                      color: "var(--text-main)",
+                      boxShadow: "var(--shadow-md)",
+                      fontWeight: 600,
                     }}
-                    itemStyle={{ color: 'var(--text-main)', fontWeight: '900' }}
+                    itemStyle={{ color: "var(--text-main)", fontWeight: 700 }}
                   />
                   <Legend iconType="circle" />
                 </PieChart>
@@ -224,39 +317,51 @@ function Reports({ expenses = [], month: propMonth, currency = "$", budget = 0 }
           )}
         </div>
 
-        {/* Weekly Habit Analyzer (Radar Chart) */}
-        <div className="card glass-effect">
-          <h3 className="card-title">Weekly Habit Analyzer</h3>
-          {radarData.every(d => d.amount === 0) ? (
-            <div className="empty-chart" style={{ height: "300px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)" }}>
-              <p>No spending recorded</p>
+        <div className="card card-static">
+          <h3 className="card-title">Weekday spending pattern</h3>
+          {!isExpensesLoaded ? (
+            <div style={{ height: "280px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Skeleton variant="circle" style={{ width: "180px", height: "180px" }} />
             </div>
+          ) : radarData.every((d) => d.amount === 0) ? (
+            <EmptyState
+              type="reports"
+              title="No weekday pattern yet"
+              subtitle="Spending by day of the week appears once entries exist for this period."
+              hideAction
+            />
           ) : (
-            <div className="chart-container" style={{ height: "300px", marginTop: "20px" }}>
+            <div className="chart-container" style={{ height: "300px" }}>
               <ResponsiveContainer width="100%" height="100%">
                 <RadarChart cx="50%" cy="50%" outerRadius="70%" data={radarData}>
-                  <PolarGrid stroke="rgba(217, 70, 239, 0.15)" />
-                  <PolarAngleAxis dataKey="subject" tick={{ fill: 'var(--text-muted)', fontSize: 13, fontWeight: 700 }} />
-                  <PolarRadiusAxis angle={90} domain={[0, 'auto']} tick={false} axisLine={false} />
+                  <PolarGrid stroke="var(--border)" />
+                  <PolarAngleAxis
+                    dataKey="subject"
+                    tick={{ fill: "var(--text-muted)", fontSize: 12, fontWeight: 700 }}
+                  />
+                  <PolarRadiusAxis angle={90} domain={[0, "auto"]} tick={false} axisLine={false} />
                   <Radar
                     name="Spend Volume"
                     dataKey="amount"
-                    stroke="var(--primary)"
-                    strokeWidth={3}
-                    fill="var(--primary)"
-                    fillOpacity={0.3}
+                    stroke="var(--accent)"
+                    strokeWidth={2.5}
+                    fill="var(--accent)"
+                    fillOpacity={0.22}
                   />
                   <Tooltip
-                    formatter={(value) => [`${currency}${parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2 })}`, 'Total Spent']}
+                    formatter={(value) => [
+                      `${currency}${parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                      "Total Spent",
+                    ]}
                     contentStyle={{
-                      backgroundColor: 'var(--bg-card)',
-                      border: '1px solid var(--border)',
-                      borderRadius: '12px',
-                      color: 'var(--text-main)',
-                      boxShadow: '0 10px 20px rgba(0,0,0,0.3)',
-                      fontWeight: '700'
+                      backgroundColor: "var(--bg-card)",
+                      border: "1px solid var(--border-strong)",
+                      borderRadius: "10px",
+                      color: "var(--text-main)",
+                      boxShadow: "var(--shadow-md)",
+                      fontWeight: 600,
                     }}
-                    itemStyle={{ color: 'var(--primary)', fontWeight: '900' }}
+                    itemStyle={{ color: "var(--accent-text)", fontWeight: 700 }}
                   />
                 </RadarChart>
               </ResponsiveContainer>

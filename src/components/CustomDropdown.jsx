@@ -1,110 +1,184 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useId } from "react";
 import { ChevronDown, Search, Check, Trash2 } from "lucide-react";
 
-const CustomDropdown = ({ 
-  options = [], 
-  value, 
-  onChange, 
-  onDelete, // New prop for deletion
-  label, 
-  icon, 
+const CustomDropdown = ({
+  options = [],
+  value,
+  onChange,
+  onDelete,
+  label,
+  icon,
   placeholder = "Select option",
-  searchable = false
+  searchable = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [activeIndex, setActiveIndex] = useState(-1);
   const dropdownRef = useRef(null);
+  const triggerRef = useRef(null);
+  const searchInputRef = useRef(null);
+  const listboxId = useId();
+  const labelId = useId();
 
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setIsOpen(false);
+        setActiveIndex(-1);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const filteredOptions = options.filter(option => 
+  const filteredOptions = options.filter((option) =>
     String(option).toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const selectedOption = value;
+  const openMenu = () => {
+    setIsOpen(true);
+    const currentIdx = filteredOptions.indexOf(value);
+    setActiveIndex(currentIdx >= 0 ? currentIdx : 0);
+    if (searchable) {
+      setTimeout(() => searchInputRef.current?.focus(), 20);
+    }
+  };
+
+  const closeMenu = (restoreFocus = false) => {
+    setIsOpen(false);
+    setSearchTerm("");
+    setActiveIndex(-1);
+    if (restoreFocus) triggerRef.current?.focus();
+  };
+
+  const selectOption = (opt) => {
+    onChange(opt);
+    closeMenu(true);
+  };
+
+  const handleKeyDown = (e) => {
+    if (!isOpen) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openMenu();
+      }
+      return;
+    }
+
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeMenu(true);
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((prev) => (filteredOptions.length ? (prev + 1) % filteredOptions.length : -1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((prev) =>
+        filteredOptions.length ? (prev - 1 + filteredOptions.length) % filteredOptions.length : -1
+      );
+    } else if (e.key === "Enter" && activeIndex >= 0 && filteredOptions[activeIndex] !== undefined) {
+      e.preventDefault();
+      selectOption(filteredOptions[activeIndex]);
+    }
+  };
 
   return (
-    <div className="custom-dropdown-container" ref={dropdownRef}>
-      {label && <label className="card-label">{label}</label>}
-      <div 
-        className={`custom-dropdown-trigger ${isOpen ? 'active' : ''}`} 
-        onClick={() => setIsOpen(!isOpen)}
+    <div className="custom-dropdown-container" ref={dropdownRef} onKeyDown={handleKeyDown}>
+      {label && (
+        <label id={labelId} className="card-label">
+          {label}
+        </label>
+      )}
+      <button
+        ref={triggerRef}
+        type="button"
+        role="combobox"
+        aria-labelledby={label ? labelId : undefined}
+        aria-label={!label ? placeholder : undefined}
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-controls={listboxId}
+        className={`custom-dropdown-trigger ${isOpen ? "active" : ""}`}
+        onClick={() => (isOpen ? closeMenu(false) : openMenu())}
       >
         <div className="trigger-left">
-          {icon && <span className="trigger-icon">{icon}</span>}
-          <span className={`trigger-text ${!selectedOption ? 'placeholder' : ''}`}>
-            {selectedOption || placeholder}
+          {icon && (
+            <span className="trigger-icon" aria-hidden="true">
+              {icon}
+            </span>
+          )}
+          <span className={`trigger-text ${!value ? "placeholder" : ""}`}>
+            {value || placeholder}
           </span>
         </div>
-        <ChevronDown size={18} className={`chevron ${isOpen ? 'rotated' : ''}`} />
-      </div>
+        <ChevronDown
+          size={18}
+          className={`chevron ${isOpen ? "rotated" : ""}`}
+          aria-hidden="true"
+        />
+      </button>
 
       {isOpen && (
-        <div className="custom-dropdown-menu animate-slide-down">
+        <div className="custom-dropdown-menu">
           {searchable && (
             <div className="dropdown-search">
-              <Search size={14} />
-              <input 
-                autoFocus
-                type="text" 
-                placeholder="Search..." 
+              <Search size={14} aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                aria-label="Filter options"
+                placeholder="Search..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setActiveIndex(0);
+                }}
                 onClick={(e) => e.stopPropagation()}
               />
             </div>
           )}
-          <ul className="dropdown-options">
+          <ul id={listboxId} role="listbox" className="dropdown-options">
             {filteredOptions.length > 0 ? (
-              filteredOptions.map((opt, i) => (
-                <li 
-                  key={i} 
-                  className={`dropdown-option ${value === opt ? 'selected' : ''}`}
-                  onClick={() => {
-                    onChange(opt);
-                    setIsOpen(false);
-                    setSearchTerm("");
-                  }}
-                  style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span className="option-text">{opt}</span>
-                    {value === opt && <Check size={14} className="check-icon" />}
-                  </div>
-                  {onDelete && opt !== "+ Add New" && opt !== "ADD_NEW" && (
+              filteredOptions.map((opt, i) => {
+                const isSelected = value === opt;
+                const isFocused = i === activeIndex;
+                return (
+                  <li
+                    key={opt}
+                    role="option"
+                    aria-selected={isSelected}
+                    className={`dropdown-option ${isSelected ? "selected" : ""} ${
+                      isFocused ? "focused" : ""
+                    }`}
+                  >
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDelete(opt);
-                      }}
-                      style={{
-                        background: "transparent",
-                        border: "none",
-                        color: "var(--danger)",
-                        padding: "4px",
-                        cursor: "pointer",
-                        opacity: 0.6,
-                        transition: "opacity 0.2s"
-                      }}
-                      onMouseOver={(e) => e.currentTarget.style.opacity = 1}
-                      onMouseOut={(e) => e.currentTarget.style.opacity = 0.6}
+                      className="dropdown-option-btn"
+                      onClick={() => selectOption(opt)}
                     >
-                      <Trash2 size={12} />
+                      <span className="option-text" style={{ flex: 1 }}>
+                        {opt}
+                      </span>
+                      {isSelected && <Check size={14} aria-hidden="true" />}
                     </button>
-                  )}
-                </li>
-              ))
+                    {onDelete && opt !== "+ Add New" && opt !== "ADD_NEW" && (
+                      <button
+                        type="button"
+                        className="dropdown-option-delete"
+                        aria-label={`Delete category ${opt}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDelete(opt);
+                        }}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                );
+              })
             ) : (
-              <li className="dropdown-no-results">No results found</li>
+              <li className="dropdown-no-results">No matching options</li>
             )}
           </ul>
         </div>

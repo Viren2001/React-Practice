@@ -1,401 +1,457 @@
 import { useState, useRef } from "react";
 import { getCategoryIcon } from "../utils/categoryIcons";
-import { Check, X, Sparkles, Trash2, Upload, FileImage, Loader2, AlertCircle } from "lucide-react";
+import { Check, X, Sparkles, Upload, Loader2, AlertCircle } from "lucide-react";
 import CustomDropdown from "./CustomDropdown";
+import ConfirmDialog from "./ConfirmDialog";
 import { autoCategorize } from "../utils/autoCategorize";
 import { parseReceiptImage } from "../utils/geminiService";
 import { useToast } from "../contexts/ToastContext";
 
 function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory }) {
-    const [name, setName] = useState("");
-    const [amount, setAmount] = useState("");
-    const [category, setCategory] = useState(categories[0] || "Food");
-    const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-    const [isAddingCategory, setIsAddingCategory] = useState(false);
-    const [newCategoryName, setNewCategoryName] = useState("");
-    const [hasManuallyChangedCategory, setHasManuallyChangedCategory] = useState(false);
-    const [isAutoSuggesting, setIsAutoSuggesting] = useState(false);
-    const [isRecurring, setIsRecurring] = useState(false);
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState("");
+  const [category, setCategory] = useState(categories[0] || "Food");
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [hasManuallyChangedCategory, setHasManuallyChangedCategory] = useState(false);
+  const [isAutoSuggesting, setIsAutoSuggesting] = useState(false);
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [categoryToDelete, setCategoryToDelete] = useState(null);
 
-    // Scanner States
-    const [isScanning, setIsScanning] = useState(false);
-    const [scanError, setScanError] = useState("");
-    const [dragActive, setDragActive] = useState(false);
-    const fileInputRef = useRef(null);
-    const toast = useToast();
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanError, setScanError] = useState("");
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef(null);
+  const toast = useToast();
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
+  const validate = () => {
+    const nextErrors = {};
+    if (!name.trim()) {
+      nextErrors.name = "Enter a merchant or description.";
+    }
+    const parsedAmount = parseFloat(amount);
+    if (!amount || isNaN(parsedAmount) || parsedAmount <= 0) {
+      nextErrors.amount = "Enter an amount greater than zero.";
+    }
+    if (!category) {
+      nextErrors.category = "Select a category.";
+    }
+    if (!date) {
+      nextErrors.date = "Choose a transaction date.";
+    }
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
 
-        if (!name || !amount || !category) {
-            return alert("Please fill all required fields (name, amount, category)");
-        }
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!validate()) return;
 
-        addExpense({
-            id: Date.now(),
-            name,
-            amount: parseFloat(amount),
-            category,
-            date: date || new Date().toISOString().slice(0, 10),
-            isRecurring,
-        });
+    addExpense({
+      id: Date.now(),
+      name: name.trim(),
+      amount: parseFloat(amount),
+      category,
+      date: date || new Date().toISOString().slice(0, 10),
+      isRecurring,
+    });
 
-        setName("");
-        setAmount("");
-        setCategory(categories[0] || "Food");
-        setDate(new Date().toISOString().slice(0, 10));
-        setHasManuallyChangedCategory(false);
+    setName("");
+    setAmount("");
+    setCategory(categories[0] || "Food");
+    setDate(new Date().toISOString().slice(0, 10));
+    setHasManuallyChangedCategory(false);
+    setIsAutoSuggesting(false);
+    setIsRecurring(false);
+    setErrors({});
+  };
+
+  const handleNameChange = (e) => {
+    const newName = e.target.value;
+    setName(newName);
+    if (errors.name) setErrors((prev) => ({ ...prev, name: "" }));
+
+    if (!hasManuallyChangedCategory) {
+      const suggestedCategory = autoCategorize(newName);
+      if (suggestedCategory && categories.includes(suggestedCategory)) {
+        setCategory(suggestedCategory);
+        setIsAutoSuggesting(true);
+      } else {
         setIsAutoSuggesting(false);
-        setIsRecurring(false);
-    };
+      }
+    }
+  };
 
-    const handleNameChange = (e) => {
-        const newName = e.target.value;
-        setName(newName);
+  const handleCategoryChange = (val) => {
+    if (val === "ADD_NEW") {
+      setIsAddingCategory(true);
+    } else {
+      setCategory(val);
+      setHasManuallyChangedCategory(true);
+      setIsAutoSuggesting(false);
+      if (errors.category) setErrors((prev) => ({ ...prev, category: "" }));
+    }
+  };
 
-        if (!hasManuallyChangedCategory) {
-            const suggestedCategory = autoCategorize(newName);
-            if (suggestedCategory && categories.includes(suggestedCategory)) {
-                setCategory(suggestedCategory);
-                setIsAutoSuggesting(true);
-            } else {
-                setIsAutoSuggesting(false);
-            }
+  const handleSaveNewCategory = (e) => {
+    if (e) e.stopPropagation();
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) {
+      handleCancelNewCategory();
+      return;
+    }
+    if (categories.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
+      setErrors((prev) => ({ ...prev, category: `Category "${trimmed}" already exists.` }));
+      return;
+    }
+    addCategory(trimmed);
+    setCategory(trimmed);
+    setNewCategoryName("");
+    setIsAddingCategory(false);
+    setErrors((prev) => ({ ...prev, category: "" }));
+  };
+
+  const handleCancelNewCategory = (e) => {
+    if (e) e.stopPropagation();
+    setIsAddingCategory(false);
+    setNewCategoryName("");
+    setCategory(categories[0] || "Food");
+  };
+
+  const fileToBase64 = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = (error) => reject(error);
+    });
+
+  const processReceiptFile = async (file) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setScanError("Upload an image file (PNG, JPG, or WEBP).");
+      return;
+    }
+
+    setIsScanning(true);
+    setScanError("");
+
+    try {
+      const base64 = await fileToBase64(file);
+      toast?.info("Reading receipt details...");
+      const parsed = await parseReceiptImage(base64, file.type, categories);
+
+      if (parsed) {
+        if (parsed.name) setName(parsed.name);
+        if (parsed.amount) setAmount(String(parsed.amount));
+        if (parsed.category) {
+          if (categories.includes(parsed.category)) {
+            setCategory(parsed.category);
+          } else {
+            addCategory(parsed.category);
+            setCategory(parsed.category);
+          }
         }
-    };
+        if (parsed.date) setDate(parsed.date);
 
-    const handleCategoryChange = (val) => {
-        if (val === "ADD_NEW") {
-            setIsAddingCategory(true);
-        } else {
-            setCategory(val);
-            setHasManuallyChangedCategory(true);
-            setIsAutoSuggesting(false);
-        }
-    };
+        setErrors({});
+        setIsAutoSuggesting(true);
+        toast?.success("Receipt fields populated. Review and save.");
+      }
+    } catch (err) {
+      console.error(err);
+      setScanError("Could not read receipt. Check your Gemini API key or enter details manually.");
+      toast?.error("Receipt scan failed.");
+    } finally {
+      setIsScanning(false);
+    }
+  };
 
-    const handleSaveNewCategory = (e) => {
-        if (e) e.stopPropagation();
-        if (newCategoryName.trim()) {
-            addCategory(newCategoryName.trim());
-            setCategory(newCategoryName.trim());
-            setNewCategoryName("");
-            setIsAddingCategory(false);
-        } else {
-            handleCancelNewCategory();
-        }
-    };
+  const handleFileChange = (e) => {
+    processReceiptFile(e.target.files?.[0]);
+  };
 
-    const handleCancelNewCategory = (e) => {
-        if (e) e.stopPropagation();
-        setIsAddingCategory(false);
-        setNewCategoryName("");
-        setCategory(categories[0] || "Food");
-    };
+  const handleDrag = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") setDragActive(true);
+    else if (e.type === "dragleave") setDragActive(false);
+  };
 
-    // File/Drag Handlers for Receipt Vision Scanning
-    const fileToBase64 = (file) => {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.readAsDataURL(file);
-            reader.onload = () => {
-                const base64Str = reader.result.split(',')[1];
-                resolve(base64Str);
-            };
-            reader.onerror = (error) => reject(error);
-        });
-    };
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files?.[0]) processReceiptFile(e.dataTransfer.files[0]);
+  };
 
-    const processReceiptFile = async (file) => {
-        if (!file) return;
-        if (!file.type.startsWith("image/")) {
-            setScanError("Please upload an image file (PNG, JPG, WEBP).");
-            return;
-        }
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%" }}>
+      {/* Receipt Vision Scanner */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label="Upload or drop receipt image to auto-fill expense"
+        className={`receipt-scanner-zone ${dragActive ? "drag-active" : ""}`}
+        onDragEnter={handleDrag}
+        onDragOver={handleDrag}
+        onDragLeave={handleDrag}
+        onDrop={handleDrop}
+        onClick={() => fileInputRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
+      >
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileChange}
+          accept="image/*"
+          style={{ display: "none" }}
+        />
 
-        setIsScanning(true);
-        setScanError("");
-
-        try {
-            const base64 = await fileToBase64(file);
-            toast.info("Analyzing receipt with Cyber-AI...");
-            const parsed = await parseReceiptImage(base64, file.type, categories);
-
-            if (parsed) {
-                if (parsed.name) setName(parsed.name);
-                if (parsed.amount) setAmount(String(parsed.amount));
-                if (parsed.category) {
-                    // Check if it's in user categories
-                    if (categories.includes(parsed.category)) {
-                        setCategory(parsed.category);
-                    } else {
-                        // Dynamically add category if it's returned by Gemini
-                        addCategory(parsed.category);
-                        setCategory(parsed.category);
-                    }
-                }
-                if (parsed.date) setDate(parsed.date);
-
-                setIsAutoSuggesting(true);
-                toast.success("Receipt parsed successfully! Verify and save.");
-            }
-        } catch (err) {
-            console.error(err);
-            setScanError("Failed to parse receipt. Please verify API key or fill details manually.");
-            toast.error("Receipt scanning failed.");
-        } finally {
-            setIsScanning(false);
-        }
-    };
-
-    const handleFileChange = (e) => {
-        const file = e.target.files[0];
-        processReceiptFile(file);
-    };
-
-    const handleDrag = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.type === "dragenter" || e.type === "dragover") {
-            setDragActive(true);
-        } else if (e.type === "dragleave") {
-            setDragActive(false);
-        }
-    };
-
-    const handleDrop = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setDragActive(false);
-        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-            processReceiptFile(e.dataTransfer.files[0]);
-        }
-    };
-
-    const triggerFileSelect = () => {
-        fileInputRef.current.click();
-    };
-
-    return (
-        <div style={{ display: "flex", flexDirection: "column", gap: "24px", width: "100%" }}>
-            {/* Receipt Vision Scanner Box */}
-            <div
-                className={`receipt-scanner-zone ${dragActive ? "drag-active" : ""}`}
-                onDragEnter={handleDrag}
-                onDragOver={handleDrag}
-                onDragLeave={handleDrag}
-                onDrop={handleDrop}
-                onClick={triggerFileSelect}
-            >
-                <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleFileChange}
-                    accept="image/*"
-                    style={{ display: "none" }}
-                />
-
-                {isScanning ? (
-                    <div className="receipt-scanner-loading">
-                        <Sparkles className="scanner-sparkle-loader" size={28} />
-                        <span className="receipt-scanner-text">Neural Network Analyzing Receipt...</span>
-                        <div className="scan-progress-bar-container">
-                            <div className="scan-progress-bar-fill"></div>
-                        </div>
-                    </div>
-                ) : (
-                    <>
-                        <div className="receipt-scanner-icon-wrap">
-                            <Upload size={20} />
-                        </div>
-                        <div>
-                            <span className="receipt-scanner-text">Upload or Drop Receipt Image</span>
-                            <p className="receipt-scanner-subtext">Gemini Vision will auto-fill name, price, category, and date</p>
-                        </div>
-                    </>
-                )}
-
-                {scanError && (
-                    <div className="scan-error-msg">
-                        <AlertCircle size={14} />
-                        <span>{scanError}</span>
-                    </div>
-                )}
+        {isScanning ? (
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "12px", color: "var(--primary)" }}>
+            <Loader2 className="animate-spin" size={20} aria-hidden="true" />
+            <span className="receipt-scanner-text">Extracting merchant, amount, and date...</span>
+          </div>
+        ) : (
+          <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap", justifyContent: "center" }}>
+            <div className="receipt-scanner-icon-wrap" aria-hidden="true">
+              <Upload size={18} />
             </div>
+            <div style={{ textAlign: "left" }}>
+              <div className="receipt-scanner-text">Upload or drop a receipt image</div>
+              <p className="receipt-scanner-subtext">
+                Pre-fills merchant, amount, category, and date before saving.
+              </p>
+            </div>
+          </div>
+        )}
 
-            {/* Standard Form fields */}
-            <form onSubmit={handleSubmit} style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                gap: "20px",
-                alignItems: "end"
-            }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <label style={{ fontSize: "12px", fontWeight: "700", color: "var(--text-muted)", textTransform: "uppercase" }}>Expense Name</label>
-                    <input
-                        type="text"
-                        placeholder="e.g. Starbucks Coffee"
-                        value={name}
-                        onChange={handleNameChange}
-                        required
-                        style={{ height: "48px" }}
-                    />
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <label style={{ fontSize: "12px", fontWeight: "700", color: "var(--text-muted)", textTransform: "uppercase" }}>Amount</label>
-                    <input
-                        type="number"
-                        step="0.01"
-                        placeholder="0.00"
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                        required
-                        style={{ height: "48px" }}
-                    />
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <label style={{ fontSize: "12px", fontWeight: "700", color: "var(--text-muted)", textTransform: "uppercase" }}>Category</label>
-                        {isAutoSuggesting && (
-                            <span style={{
-                                fontSize: "10px",
-                                color: "var(--primary)",
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "4px",
-                                fontWeight: "600",
-                                background: "var(--primary-light)",
-                                padding: "2px 6px",
-                                borderRadius: "10px",
-                                border: "1px solid var(--primary-glow)"
-                            }}>
-                                <Sparkles size={10} /> Auto-suggested
-                            </span>
-                        )}
-                    </div>
-                    <div style={{ position: "relative", display: "flex", alignItems: "center", overflow: "visible" }}>
-                        {!isAddingCategory ? (
-                            <div style={{ flex: 1, overflow: "visible" }}>
-                                <CustomDropdown
-                                    options={[...categories, "+ Add New"]}
-                                    value={category}
-                                    onChange={(val) => {
-                                        if (val === "+ Add New") setIsAddingCategory(true);
-                                        else handleCategoryChange(val);
-                                    }}
-                                    onDelete={(cat) => {
-                                        if (window.confirm(`Delete category "${cat}"?`)) {
-                                            deleteCategory(cat);
-                                        }
-                                    }}
-                                    icon={getCategoryIcon(category)}
-                                    searchable={true}
-                                />
-                            </div>
-                        ) : (
-                            <div style={{ flex: 1, display: "flex", alignItems: "center", gap: "6px", position: "relative" }}>
-                                <input
-                                    autoFocus
-                                    type="text"
-                                    placeholder="Category name..."
-                                    value={newCategoryName}
-                                    onChange={(e) => setNewCategoryName(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') handleSaveNewCategory(e);
-                                        if (e.key === 'Escape') handleCancelNewCategory(e);
-                                    }}
-                                    style={{ paddingRight: "70px" }}
-                                />
-                                <div style={{
-                                    position: "absolute",
-                                    right: "6px",
-                                    top: "50%",
-                                    transform: "translateY(-50%)",
-                                    display: "flex",
-                                    gap: "4px"
-                                }}>
-                                    <button
-                                        type="button"
-                                        onClick={handleSaveNewCategory}
-                                        title="Save Category"
-                                        style={{
-                                            width: "28px",
-                                            height: "28px",
-                                            padding: 0,
-                                            background: "var(--success)",
-                                            color: "white",
-                                            borderRadius: "6px"
-                                        }}
-                                    >
-                                        <Check size={14} />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={handleCancelNewCategory}
-                                        title="Cancel"
-                                        style={{
-                                            width: "28px",
-                                            height: "28px",
-                                            padding: 0,
-                                            background: "var(--bg-app)",
-                                            border: "1px solid var(--border)",
-                                            color: "var(--text-muted)",
-                                            borderRadius: "6px"
-                                        }}
-                                    >
-                                        <X size={14} />
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <label style={{ fontSize: "12px", fontWeight: "700", color: "var(--text-muted)", textTransform: "uppercase" }}>Date</label>
-                    <input
-                        type="date"
-                        value={date}
-                        onChange={(e) => setDate(e.target.value)}
-                        style={{ height: "48px" }}
-                    />
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <label style={{ fontSize: "12px", fontWeight: "700", color: "transparent", textTransform: "uppercase", userSelect: "none" }}>Recurring</label>
-                    <div style={{ display: "flex", alignItems: "center", gap: "10px", height: "48px", background: "rgba(var(--bg-card-rgb), 0.5)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "0 16px" }}>
-                        <input
-                            type="checkbox"
-                            id="isRecurring"
-                            checked={isRecurring}
-                            onChange={(e) => setIsRecurring(e.target.checked)}
-                            style={{
-                                width: "18px",
-                                height: "18px",
-                                cursor: "pointer",
-                                accentColor: "var(--primary)",
-                                border: "1px solid var(--border)"
-                            }}
-                        />
-                        <label htmlFor="isRecurring" style={{ fontSize: "12px", fontWeight: "700", color: "var(--text-main)", cursor: "pointer", margin: 0 }}>RECURRING</label>
-                    </div>
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <label style={{ fontSize: "12px", fontWeight: "700", color: "transparent", textTransform: "uppercase", userSelect: "none" }}>Action</label>
-                    <button
-                        type="submit"
-                        style={{
-                            backgroundColor: "var(--primary)",
-                            color: "white",
-                            boxShadow: "0 4px 12px var(--primary-glow)",
-                            height: "48px",
-                            width: "100%"
-                        }}
-                    >
-                        Add Transaction
-                    </button>
-                </div>
-            </form>
+        {scanError && (
+          <div className="field-error" role="alert">
+            <AlertCircle size={14} aria-hidden="true" />
+            <span>{scanError}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Expense Fields */}
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+          gap: "16px",
+          alignItems: "start",
+        }}
+      >
+        <div className="form-group">
+          <label htmlFor="expense-name-input">Expense Name</label>
+          <input
+            id="expense-name-input"
+            type="text"
+            placeholder="e.g. Starbucks Coffee"
+            value={name}
+            onChange={handleNameChange}
+            aria-invalid={Boolean(errors.name)}
+            aria-describedby={errors.name ? "expense-name-err" : undefined}
+          />
+          {errors.name && (
+            <div id="expense-name-err" className="field-error" role="alert">
+              <AlertCircle size={13} aria-hidden="true" />
+              <span>{errors.name}</span>
+            </div>
+          )}
         </div>
-    );
+
+        <div className="form-group">
+          <label htmlFor="expense-amount-input">Amount</label>
+          <input
+            id="expense-amount-input"
+            type="number"
+            step="0.01"
+            min="0.01"
+            placeholder="0.00"
+            value={amount}
+            onChange={(e) => {
+              setAmount(e.target.value);
+              if (errors.amount) setErrors((prev) => ({ ...prev, amount: "" }));
+            }}
+            aria-invalid={Boolean(errors.amount)}
+            aria-describedby={errors.amount ? "expense-amount-err" : undefined}
+          />
+          {errors.amount && (
+            <div id="expense-amount-err" className="field-error" role="alert">
+              <AlertCircle size={13} aria-hidden="true" />
+              <span>{errors.amount}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="form-group">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <label>Category</label>
+            {isAutoSuggesting && (
+              <span
+                style={{
+                  fontSize: "10px",
+                  color: "var(--primary)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  fontWeight: 700,
+                  background: "var(--primary-soft)",
+                  padding: "2px 7px",
+                  borderRadius: "999px",
+                }}
+              >
+                <Sparkles size={10} aria-hidden="true" /> Suggested
+              </span>
+            )}
+          </div>
+          {!isAddingCategory ? (
+            <CustomDropdown
+              options={[...categories, "+ Add New"]}
+              value={category}
+              onChange={(val) => {
+                if (val === "+ Add New") setIsAddingCategory(true);
+                else handleCategoryChange(val);
+              }}
+              onDelete={(cat) => setCategoryToDelete(cat)}
+              icon={getCategoryIcon(category)}
+              searchable={true}
+            />
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <input
+                autoFocus
+                type="text"
+                placeholder="Category name..."
+                aria-label="New category name"
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleSaveNewCategory(e);
+                  }
+                  if (e.key === "Escape") handleCancelNewCategory(e);
+                }}
+              />
+              <button
+                type="button"
+                onClick={handleSaveNewCategory}
+                aria-label="Save category"
+                className="btn-primary"
+                style={{ width: "44px", padding: 0, flexShrink: 0 }}
+              >
+                <Check size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelNewCategory}
+                aria-label="Cancel new category"
+                className="btn-secondary"
+                style={{ width: "44px", padding: 0, flexShrink: 0 }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+          {errors.category && (
+            <div className="field-error" role="alert">
+              <AlertCircle size={13} aria-hidden="true" />
+              <span>{errors.category}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="expense-date-input">Date</label>
+          <input
+            id="expense-date-input"
+            type="date"
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value);
+              if (errors.date) setErrors((prev) => ({ ...prev, date: "" }));
+            }}
+            aria-invalid={Boolean(errors.date)}
+          />
+          {errors.date && (
+            <div className="field-error" role="alert">
+              <AlertCircle size={13} aria-hidden="true" />
+              <span>{errors.date}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="isRecurring">Frequency</label>
+          <label
+            htmlFor="isRecurring"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+              minHeight: "46px",
+              background: "var(--bg-input)",
+              border: "1.5px solid var(--border)",
+              borderRadius: "var(--radius-md)",
+              padding: "0 14px",
+              cursor: "pointer",
+              textTransform: "none",
+              color: "var(--text-main)",
+              fontSize: "14px",
+              fontWeight: 600,
+            }}
+          >
+            <input
+              type="checkbox"
+              id="isRecurring"
+              checked={isRecurring}
+              onChange={(e) => setIsRecurring(e.target.checked)}
+              style={{
+                width: "18px",
+                height: "18px",
+                minHeight: "18px",
+                accentColor: "var(--primary)",
+                cursor: "pointer",
+              }}
+            />
+            <span>Monthly recurring</span>
+          </label>
+        </div>
+
+        <div className="form-group">
+          <label style={{ visibility: "hidden" }} aria-hidden="true">Submit</label>
+          <button type="submit" className="btn-primary" style={{ minHeight: "46px", width: "100%" }}>
+            Add Transaction
+          </button>
+        </div>
+      </form>
+
+      <ConfirmDialog
+        open={Boolean(categoryToDelete)}
+        title="Delete category?"
+        description={`Remove "${categoryToDelete}" from your categories list? Existing transactions will keep their tag.`}
+        confirmLabel="Delete category"
+        onConfirm={() => {
+          deleteCategory?.(categoryToDelete);
+          setCategoryToDelete(null);
+        }}
+        onCancel={() => setCategoryToDelete(null)}
+      />
+    </div>
+  );
 }
 
 export default ExpenseForm;

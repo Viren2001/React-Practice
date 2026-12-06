@@ -3,50 +3,24 @@ import { DURATION, EASE } from "../utils/motionPresets";
 
 function PageHeader({ title, subtitle, eyebrow = "ExoVault", actions }) {
   return (
-    <motion.div
-      className="page-header-container page-header-row"
-      style={{ marginBottom: actions ? "24px" : "32px" }}
-      initial={{ opacity: 0, y: 14 }}
+    <motion.header
+      className="page-header-row"
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: DURATION.slow, ease: EASE.out }}
+      transition={{ duration: DURATION.normal, ease: EASE.out }}
     >
       <div style={{ flex: 1, minWidth: 0 }}>
         {eyebrow && (
           <div className="page-eyebrow">
-            <span className="page-eyebrow-dot" aria-hidden />
-            {eyebrow}
+            <span className="page-eyebrow-rule" aria-hidden="true" />
+            <span>{eyebrow}</span>
           </div>
         )}
-        <h1
-          style={{
-            fontSize: "clamp(26px, 4vw, 34px)",
-            color: "var(--text-main)",
-            marginBottom: "6px",
-            fontWeight: "800",
-            letterSpacing: "-0.04em",
-            lineHeight: 1.15,
-          }}
-        >
-          {title}
-        </h1>
-        {subtitle && (
-          <p
-            style={{
-              fontSize: "clamp(14px, 2.5vw, 16px)",
-              color: "var(--text-muted)",
-              fontWeight: "500",
-              maxWidth: "52ch",
-              lineHeight: 1.55,
-            }}
-          >
-            {subtitle}
-          </p>
-        )}
+        <h1 className="page-title">{title}</h1>
+        {subtitle && <p className="page-subtitle">{subtitle}</p>}
       </div>
-      {actions && (
-        <div className="page-header-actions page-actions">{actions}</div>
-      )}
-    </motion.div>
+      {actions && <div className="page-header-actions">{actions}</div>}
+    </motion.header>
   );
 }
 
