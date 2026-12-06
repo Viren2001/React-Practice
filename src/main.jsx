@@ -1,14 +1,13 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { MotionConfig } from "framer-motion";
 import App from "./App";
-import PageLoader from "./components/PageLoader";
 import "./index.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <PageLoader>
+    <MotionConfig reducedMotion="user">
       <App />
-    </PageLoader>
+    </MotionConfig>
   </React.StrictMode>
 );
-

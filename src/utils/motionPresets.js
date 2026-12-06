@@ -1,28 +1,27 @@
-/** Shared motion tokens — keep timing consistent across the app */
+/** Shared motion tokens — 150-400ms transform/opacity transitions only */
 export const EASE = {
-  out: [0.16, 1, 0.3, 1],
+  out: [0.22, 1, 0.36, 1],
   inOut: [0.4, 0, 0.2, 1],
-  spring: { type: "spring", stiffness: 380, damping: 32 },
+  spring: { type: "spring", stiffness: 360, damping: 32 },
 };
 
 export const DURATION = {
-  fast: 0.2,
-  normal: 0.35,
-  slow: 0.55,
-  page: 0.45,
+  fast: 0.16,
+  normal: 0.24,
+  slow: 0.36,
+  page: 0.28,
 };
 
 export const pageTransition = {
-  initial: { opacity: 0, y: 12, filter: "blur(4px)" },
+  initial: { opacity: 0, y: 8 },
   animate: {
     opacity: 1,
     y: 0,
-    filter: "blur(0px)",
     transition: { duration: DURATION.page, ease: EASE.out },
   },
   exit: {
     opacity: 0,
-    y: -8,
+    y: -6,
     transition: { duration: DURATION.fast, ease: EASE.inOut },
   },
 };
@@ -30,12 +29,12 @@ export const pageTransition = {
 export const staggerContainer = {
   initial: {},
   animate: {
-    transition: { staggerChildren: 0.08, delayChildren: 0.06 },
+    transition: { staggerChildren: 0.06, delayChildren: 0.04 },
   },
 };
 
 export const staggerItem = {
-  initial: { opacity: 0, y: 16 },
+  initial: { opacity: 0, y: 12 },
   animate: {
     opacity: 1,
     y: 0,
@@ -44,7 +43,7 @@ export const staggerItem = {
 };
 
 export const fadeUp = {
-  initial: { opacity: 0, y: 20 },
+  initial: { opacity: 0, y: 14 },
   whileInView: { opacity: 1, y: 0 },
   viewport: { once: true, margin: "-40px" },
   transition: { duration: DURATION.slow, ease: EASE.out },

@@ -1,222 +1,232 @@
 import React, { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import { useTheme } from "../contexts/ThemeContext";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Sparkles, ShieldCheck, Cloud, PieChart,
-  Rocket, TrendingUp, Gem, Star,
-  DollarSign, IndianRupee, Coins, PiggyBank,
-  Wallet, CreditCard, ArrowUpRight, Landmark
+  Landmark,
+  Sun,
+  Moon,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  PieChart,
+  ReceiptText,
 } from "lucide-react";
-
-/* Different floating icons for signup - growth & aspiration themed */
-const FLOATING_ICONS = [
-  { Icon: Rocket, left: '6%', delay: '0s', dur: '16s', cls: 'style-a' },
-  { Icon: Gem, left: '15%', delay: '3s', dur: '19s', cls: 'style-b' },
-  { Icon: TrendingUp, left: '28%', delay: '1s', dur: '15s', cls: 'style-c' },
-  { Icon: Star, left: '42%', delay: '5s', dur: '20s', cls: 'style-d' },
-  { Icon: DollarSign, left: '55%', delay: '2s', dur: '17s', cls: 'style-a' },
-  { Icon: IndianRupee, left: '70%', delay: '7s', dur: '14s', cls: 'style-b' },
-  { Icon: Coins, left: '82%', delay: '4s', dur: '18s', cls: 'style-c' },
-  { Icon: PiggyBank, left: '93%', delay: '6s', dur: '16s', cls: 'style-d' },
-  { Icon: Wallet, left: '38%', delay: '9s', dur: '21s', cls: 'style-a' },
-  { Icon: CreditCard, left: '12%', delay: '8s', dur: '15s', cls: 'style-b' },
-  { Icon: Landmark, left: '65%', delay: '10s', dur: '17s', cls: 'style-c' },
-  { Icon: Sparkles, left: '50%', delay: '11s', dur: '13s', cls: 'style-d' },
-];
 
 export default function Signup() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
   const { signup } = useAuth();
+  const { isDarkMode, toggleTheme } = useTheme();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  const validate = () => {
+    const errs = {};
+    if (!email.trim()) {
+      errs.email = "Email address is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      errs.email = "Enter a valid email address.";
+    }
+    if (!password) {
+      errs.password = "Create a password (at least 6 characters).";
+    } else if (password.length < 6) {
+      errs.password = "Password must be at least 6 characters.";
+    }
+    if (!passwordConfirm) {
+      errs.passwordConfirm = "Please confirm your password.";
+    } else if (password !== passwordConfirm) {
+      errs.passwordConfirm = "Passwords do not match.";
+    }
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
   async function handleSubmit(e) {
     e.preventDefault();
-
-    if (password !== passwordConfirm) {
-      return setError("Passwords do not match");
-    }
+    setError("");
+    if (!validate()) return;
 
     try {
-      setError("");
       setLoading(true);
-      await signup(email, password);
+      await signup(email.trim(), password);
       navigate("/");
     } catch (err) {
       if (err.code === "auth/email-already-in-use") {
-        setError("This email address is already registered.");
+        setError("An account with this email already exists. Try signing in instead.");
       } else if (err.code === "auth/weak-password") {
         setError("Password should be at least 6 characters.");
       } else {
-        setError("Failed to create an account. Please try again.");
+        setError("Could not create your account right now. Please try again.");
       }
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   return (
-    <div className="auth-wrapper fade-in-up">
-      {/* ===== LEFT: Form ===== */}
-      <div className="auth-left stagger-1">
-        <Link to="/" className="auth-nav">
-          <div className="auth-diamond mini">
-            <Sparkles size={16} color="white" />
-          </div>
-          <span className="auth-brand-text">EXOVAULT</span>
-        </Link>
+    <div className="auth-wrapper">
+      <div className="auth-left">
+        <div className="auth-top-bar">
+          <Link to="/" className="auth-nav">
+            <div className="auth-brand-mark" aria-hidden="true">
+              <Landmark size={18} />
+            </div>
+            <span className="auth-brand-text">ExoVault</span>
+          </Link>
 
-        <div className="auth-card">
-          <h2>Create Account</h2>
-          <p className="auth-subtitle">Join the smart money revolution</p>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="btn-icon"
+            aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+        </div>
+
+        <div className="auth-card-shell">
+          <h1>Create account</h1>
+          <p className="auth-subtitle">Start tracking expenses and budgets in under a minute.</p>
 
           {error && (
-            <div className="auth-error">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-              {error}
+            <div className="auth-error" role="alert">
+              <AlertCircle size={18} aria-hidden="true" />
+              <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} noValidate>
             <div className="auth-group">
-              <label>Email</label>
+              <label htmlFor="signup-email">Email</label>
               <input
+                id="signup-email"
                 type="email"
-                required
-                placeholder="Enter your email"
+                autoComplete="email"
+                placeholder="you@example.com"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? "signup-email-err" : undefined}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: "" }));
+                }}
               />
+              {fieldErrors.email && (
+                <div id="signup-email-err" className="field-error" role="alert">
+                  <AlertCircle size={13} aria-hidden="true" />
+                  <span>{fieldErrors.email}</span>
+                </div>
+              )}
             </div>
+
             <div className="auth-group">
-              <label>Password</label>
-              <input
-                type="password"
-                required
-                placeholder="Create a password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              <label htmlFor="signup-password">Password</label>
+              <div className="auth-password-wrap">
+                <input
+                  id="signup-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder="At least 6 characters"
+                  value={password}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? "signup-password-err" : undefined}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: "" }));
+                  }}
+                />
+                <button
+                  type="button"
+                  className="auth-password-toggle"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+              {fieldErrors.password && (
+                <div id="signup-password-err" className="field-error" role="alert">
+                  <AlertCircle size={13} aria-hidden="true" />
+                  <span>{fieldErrors.password}</span>
+                </div>
+              )}
             </div>
+
             <div className="auth-group">
-              <label>Confirm Password</label>
+              <label htmlFor="signup-password-confirm">Confirm password</label>
               <input
-                type="password"
-                required
-                placeholder="Confirm your password"
+                id="signup-password-confirm"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder="Re-enter your password"
                 value={passwordConfirm}
-                onChange={(e) => setPasswordConfirm(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.passwordConfirm)}
+                aria-describedby={fieldErrors.passwordConfirm ? "signup-confirm-err" : undefined}
+                onChange={(e) => {
+                  setPasswordConfirm(e.target.value);
+                  if (fieldErrors.passwordConfirm) {
+                    setFieldErrors((p) => ({ ...p, passwordConfirm: "" }));
+                  }
+                }}
               />
+              {fieldErrors.passwordConfirm && (
+                <div id="signup-confirm-err" className="field-error" role="alert">
+                  <AlertCircle size={13} aria-hidden="true" />
+                  <span>{fieldErrors.passwordConfirm}</span>
+                </div>
+              )}
             </div>
-            <button disabled={loading} className="auth-button" type="submit">
-              {loading ? "Creating Account..." : "Start Your Journey"}
+
+            <button disabled={loading} className="btn-primary auth-button" type="submit">
+              {loading ? "Creating account..." : "Create free account"}
             </button>
           </form>
+
           <div className="auth-link">
-            Already have an account? <Link to="/login">Log In</Link>
+            Already have an account? <Link to="/login">Sign in</Link>
           </div>
+        </div>
+
+        <div className="auth-footer-note">
+          No bank login required. Export your data to CSV anytime.
         </div>
       </div>
 
-      {/* ===== RIGHT: Growth & Revolution Showcase ===== */}
-      <div className="auth-right stagger-2">
-        {/* Glowing orbs */}
-        <div className="auth-right-orb orb-1"></div>
-        <div className="auth-right-orb orb-2"></div>
-        <div className="auth-right-orb orb-3"></div>
-
-        {/* Floating icons */}
-        <div className="auth-floating-icons">
-          {FLOATING_ICONS.map((item, i) => (
-            <div
-              key={i}
-              className={`floating-icon ${item.cls}`}
-              style={{
-                left: item.left,
-                bottom: '-40px',
-                animationDelay: item.delay,
-                animationDuration: item.dur,
-              }}
-            >
-              <item.Icon size={24} />
-            </div>
-          ))}
-        </div>
-
+      <aside className="auth-right" aria-label="What is included">
         <div className="auth-right-content">
-          <h1 className="auth-right-title">
-            Join The Smart<br />
-            <span className="auth-title-accent">Money Revolution</span>
-          </h1>
+          <div className="auth-right-eyebrow">What is included</div>
+          <h2 className="auth-right-title">A calm workspace for daily money habits.</h2>
           <p className="auth-right-subtitle">
-            Take control of your finances. Track, save, and grow your wealth with
-            next-generation AI-powered expense management.
+            Log purchases manually or from a receipt photo, track category ceilings, and inspect weekly spending habits.
           </p>
 
-          {/* Trend Chart */}
-          <div className="auth-growth-chart">
-            <div className="growth-chart-header">
-              <span className="growth-chart-title">Cashflow Trend</span>
-            </div>
-            <svg className="growth-chart-svg" viewBox="0 0 400 100" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#d946ef" />
-                  <stop offset="50%" stopColor="#8b5cf6" />
-                  <stop offset="100%" stopColor="#10b981" />
-                </linearGradient>
-                <linearGradient id="areaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#d946ef" stopOpacity="0.3" />
-                  <stop offset="100%" stopColor="#d946ef" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path
-                className="growth-area"
-                d="M0 85 C30 80, 60 75, 100 65 C140 55, 170 60, 200 45 C230 30, 260 35, 300 20 C340 10, 370 15, 400 5 L400 100 L0 100 Z"
-                fill="url(#areaGradient)"
-              />
-              <path
-                className="growth-line"
-                d="M0 85 C30 80, 60 75, 100 65 C140 55, 170 60, 200 45 C230 30, 260 35, 300 20 C340 10, 370 15, 400 5"
-              />
-            </svg>
-          </div>
-
-          {/* Savings Ring */}
-          <div className="auth-savings-ring-wrap">
-            <svg className="savings-ring-svg" viewBox="0 0 120 120">
-              <defs>
-                <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#d946ef" />
-                  <stop offset="100%" stopColor="#10b981" />
-                </linearGradient>
-              </defs>
-              <circle className="savings-ring-bg" cx="60" cy="60" r="54" />
-              <circle className="savings-ring-fill" cx="60" cy="60" r="54" />
-            </svg>
-            <div className="savings-ring-info">
-              <div className="savings-ring-percent">78%</div>
-              <div className="savings-ring-label">Budget Limit</div>
-              <div className="savings-ring-sublabel">
-                <span className="dot"></span> Used this month
-              </div>
-            </div>
-          </div>
-
-          {/* Feature List */}
           <div className="auth-feature-list">
             <div className="auth-feat">
-              <div className="feat-icon"><PieChart size={20} /></div>
+              <div className="auth-feat-icon" aria-hidden="true">
+                <ReceiptText size={18} />
+              </div>
               <div>
-                <h4>Smart Analytics</h4>
-                <p>Visual clarity of your spending journey</p>
+                <h4>Smart categorization</h4>
+                <p>Merchant names auto-suggest categories, and you can add your own custom tags anytime.</p>
+              </div>
+            </div>
+            <div className="auth-feat">
+              <div className="auth-feat-icon" aria-hidden="true">
+                <PieChart size={18} />
+              </div>
+              <div>
+                <h4>5-year wealth simulator</h4>
+                <p>Test how trimming your top spending category compounds over 12 and 60 months.</p>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </aside>
     </div>
   );
 }
