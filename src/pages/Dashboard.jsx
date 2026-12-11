@@ -2,51 +2,27 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { motion } from "framer-motion";
 import PageHeader from "../components/PageHeader";
 import { getCategoryIcon } from "../utils/categoryIcons";
-import { useNavigate, Link } from "react-router-dom";
-import { staggerContainer, staggerItem } from "../utils/motionPresets";
+import { useNavigate } from "react-router-dom";
 import MonthSelector from "../components/MonthSelector";
 import EmptyState from "../components/EmptyState";
 import Skeleton from "../components/Skeleton";
-import AnimatedCounter from "../components/AnimatedCounter";
-import InsightCards from "../components/InsightCards";
-import { generateInsights } from "../utils/insightsEngine";
-import { isDateInPeriod, formatPeriodLabel, getDaysInPeriod } from "../utils/dateUtils";
+import TelemetryStrip from "../components/TelemetryStrip";
+import CumulativeForecastChart from "../components/CumulativeForecastChart";
+import ExecutiveBriefCard from "../components/ExecutiveBriefCard";
+import CategoryVarianceMatrix from "../components/CategoryVarianceMatrix";
+import MoneyAnalyzer from "../components/MoneyAnalyzer";
+import { computeIntelligenceMetrics } from "../utils/intelligenceEngine";
+import { exportToCSV } from "../utils/exportCSV";
+import { isDateInPeriod, formatPeriodLabel } from "../utils/dateUtils";
 import {
   Wallet,
-  TrendingDown,
   ArrowRight,
-  Activity,
-  PieChart as PieChartIcon,
-  BarChart3,
   AlertTriangle,
   RefreshCw,
-  Pencil,
+  Download,
   Check,
   X,
 } from "lucide-react";
-import MoneyAnalyzer from "../components/MoneyAnalyzer";
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-} from "recharts";
-
-const CHART_COLORS = [
-  "#1B4D3E",
-  "#C44D2D",
-  "#2D6A4F",
-  "#D97706",
-  "#2B5B84",
-  "#6D597A",
-  "#595D62",
-  "#8C4A32",
-];
 
 function Dashboard({
   expenses = [],
@@ -57,50 +33,20 @@ function Dashboard({
   setMonth,
   budget = 0,
   updateBudget,
+  categoryBudgets = {},
   currency = "₹",
   alertThreshold = 80,
 }) {
   const navigate = useNavigate();
 
-  const periodExpenses = expenses.filter((exp) => isDateInPeriod(exp.date, month));
-  const periodTotal = periodExpenses.reduce((sum, exp) => sum + Number(exp.amount), 0);
-
-  const categoryTotalsArr = useMemo(() => {
-    const totals = periodExpenses.reduce((acc, exp) => {
-      const cat = exp.category || "Other";
-      acc[cat] = (acc[cat] || 0) + Number(exp.amount);
-      return acc;
-    }, {});
-    return Object.entries(totals)
-      .map(([name, value]) => ({ name, value }))
-      .sort((a, b) => b.value - a.value);
-  }, [periodExpenses]);
-
-  const topCategory = categoryTotalsArr[0];
-
-  const chartData = useMemo(() => {
-    if (periodExpenses.length === 0) return [];
-    const dataMap = {};
-    const sorted = [...periodExpenses].sort((a, b) => new Date(a.date) - new Date(b.date));
-
-    sorted.forEach((exp) => {
-      const dateStr = exp.date;
-      if (!dataMap[dateStr]) dataMap[dateStr] = 0;
-      dataMap[dateStr] += Number(exp.amount);
-    });
-
-    return Object.entries(dataMap).map(([date, amount]) => {
-      const d = new Date(date);
-      return {
-        date,
-        displayDate: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
-        amount,
-      };
-    });
-  }, [periodExpenses]);
-
-  const daysInPeriod = getDaysInPeriod(month);
-  const dailyAvg = daysInPeriod > 0 ? periodTotal / daysInPeriod : 0;
+  const periodExpenses = useMemo(
+    () => expenses.filter((exp) => isDateInPeriod(exp.date, month)),
+    [expenses, month]
+  );
+  const periodTotal = useMemo(
+    () => periodExpenses.reduce((sum, exp) => sum + Number(exp.amount), 0),
+    [periodExpenses]
+  );
 
   let effectiveBudget = budget;
   if (month && month !== "All") {
@@ -108,9 +54,6 @@ function Dashboard({
     if (parts.length === 1) effectiveBudget = budget * 12;
     else if (parts[1].startsWith("Q")) effectiveBudget = budget * 3;
   }
-
-  const budgetRatio = effectiveBudget > 0 ? Math.min(periodTotal / effectiveBudget, 1) : 0;
-  const budgetPercent = budgetRatio * 100;
 
   // Inline budget edit state with validation
   const [isEditingBudget, setIsEditingBudget] = useState(false);
@@ -132,6 +75,17 @@ function Dashboard({
   };
 
   const periodLabel = formatPeriodLabel(month);
+
+  // Interactive category filter from the Variance Matrix
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  useEffect(() => {
+    setSelectedCategory(null);
+  }, [month]);
+
+  const filteredLedgerExpenses = useMemo(() => {
+    if (!selectedCategory) return periodExpenses;
+    return periodExpenses.filter((exp) => (exp.category || "Other") === selectedCategory);
+  }, [periodExpenses, selectedCategory]);
 
   // Threshold alert dialog
   const [showBudgetModal, setShowBudgetModal] = useState(false);
@@ -164,24 +118,42 @@ function Dashboard({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showBudgetModal]);
 
-  const insights = useMemo(() => {
-    if (!isExpensesLoaded) return [];
-    return generateInsights(expenses, month, effectiveBudget, currency);
-  }, [expenses, month, effectiveBudget, currency, isExpensesLoaded]);
+  const intel = useMemo(() => {
+    if (!isExpensesLoaded) return null;
+    return computeIntelligenceMetrics({
+      expenses,
+      month,
+      effectiveBudget,
+      categoryBudgets,
+      currency,
+    });
+  }, [expenses, month, effectiveBudget, categoryBudgets, currency, isExpensesLoaded]);
 
   return (
     <div className="page-container">
       <PageHeader
-        eyebrow="Overview"
-        title="Financial command center"
-        subtitle={`Spending, budget pacing, and category spread for ${periodLabel}.`}
+        eyebrow="Intelligence Overview"
+        title="Executive financial ledger"
+        subtitle={`Burn telemetry, AI forecasting, and category variance for ${periodLabel}.`}
         actions={
-          <div style={{ width: "min(250px, 100%)", zIndex: 50 }}>
-            <MonthSelector
-              value={month}
-              onChange={setMonth}
-              options={[{ label: "Full History", value: "All" }]}
-            />
+          <div className="dashboard-header-actions">
+            <div className="dashboard-month-wrap" style={{ zIndex: 50 }}>
+              <MonthSelector
+                value={month}
+                onChange={setMonth}
+                options={[{ label: "Full History", value: "All" }]}
+              />
+            </div>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => exportToCSV(expenses, month)}
+              disabled={periodExpenses.length === 0}
+              title="Export period ledger to CSV"
+            >
+              <Download size={15} aria-hidden="true" />
+              <span>Export CSV</span>
+            </button>
           </div>
         }
       />
@@ -201,367 +173,109 @@ function Dashboard({
         </div>
       )}
 
-      <InsightCards insights={insights} />
+      {/* 5-Column KPI Telemetry Strip */}
+      <TelemetryStrip
+        isLoaded={isExpensesLoaded}
+        currency={currency}
+        intel={intel}
+        effectiveBudget={effectiveBudget}
+        onEditBudget={() => setIsEditingBudget((prev) => !prev)}
+      />
 
-      {/* Asymmetric Top Bento: 7fr Primary Spend & Budget Pace / 5fr Stacked Secondary Metrics */}
-      <motion.div
-        className="dashboard-bento-top"
-        variants={staggerContainer}
-        initial="initial"
-        animate="animate"
-      >
-        <motion.div variants={staggerItem} className="card card-static dashboard-hero-metric">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "16px", flexWrap: "wrap" }}>
+      {/* Inline Monthly Cap Editor Drawer */}
+      {isEditingBudget && (
+        <div className="card card-static budget-inline-editor">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", flexWrap: "wrap" }}>
             <div>
-              <div className="card-label">Total spend · {periodLabel}</div>
-              {!isExpensesLoaded ? (
-                <>
-                  <Skeleton style={{ width: "210px", height: "42px", marginBottom: "8px" }} />
-                  <Skeleton style={{ width: "160px", height: "16px" }} />
-                </>
-              ) : (
-                <>
-                  <div
-                    className="font-display font-mono-num"
-                    style={{
-                      fontSize: "clamp(2rem, 4vw, 2.75rem)",
-                      fontWeight: 700,
-                      letterSpacing: "-0.03em",
-                      lineHeight: 1.05,
-                      color: "var(--text-main)",
-                    }}
-                  >
-                    <span style={{ color: "var(--primary)", marginRight: "4px" }}>{currency}</span>
-                    <AnimatedCounter value={periodTotal} fractionDigits={2} />
-                  </div>
-                  <div style={{ fontSize: "13px", color: "var(--text-muted)", marginTop: "8px", display: "flex", alignItems: "center", gap: "6px" }}>
-                    <Activity size={14} aria-hidden="true" />
-                    <span>{periodExpenses.length} recorded transactions</span>
-                  </div>
-                </>
-              )}
+              <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-main)" }}>
+                Edit monthly budget cap
+              </div>
+              <div style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>
+                Updates your burn ceiling, safe-to-spend allowance, and forecast variance.
+              </div>
             </div>
-
-            {!isEditingBudget ? (
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <input
+                type="number"
+                min="0"
+                aria-label="Monthly budget cap"
+                value={tempBudget}
+                onChange={(e) => {
+                  setTempBudget(e.target.value);
+                  setBudgetError("");
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleSaveBudget();
+                  if (e.key === "Escape") {
+                    setTempBudget(budget);
+                    setBudgetError("");
+                    setIsEditingBudget(false);
+                  }
+                }}
+                autoFocus
+                style={{ width: "160px", minHeight: "40px", fontFamily: "var(--font-mono)" }}
+              />
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={handleSaveBudget}
+                aria-label="Save budget"
+                style={{ minHeight: "40px", padding: "0 14px" }}
+              >
+                <Check size={15} aria-hidden="true" />
+                <span>Save</span>
+              </button>
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={() => setIsEditingBudget(true)}
-                style={{ fontSize: "13px" }}
+                onClick={() => {
+                  setTempBudget(budget);
+                  setBudgetError("");
+                  setIsEditingBudget(false);
+                }}
+                aria-label="Cancel editing budget"
+                style={{ minHeight: "40px", padding: "0 12px" }}
               >
-                <Pencil size={14} aria-hidden="true" />
-                <span>Edit monthly cap</span>
+                <X size={15} aria-hidden="true" />
               </button>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px", maxWidth: "240px" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                  <input
-                    type="number"
-                    min="0"
-                    aria-label="Monthly budget cap"
-                    value={tempBudget}
-                    onChange={(e) => {
-                      setTempBudget(e.target.value);
-                      setBudgetError("");
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleSaveBudget();
-                      if (e.key === "Escape") {
-                        setTempBudget(budget);
-                        setBudgetError("");
-                        setIsEditingBudget(false);
-                      }
-                    }}
-                    autoFocus
-                    style={{ minHeight: "44px", fontFamily: "var(--font-mono)" }}
-                  />
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={handleSaveBudget}
-                    aria-label="Save budget"
-                    style={{ width: "44px", padding: 0, flexShrink: 0 }}
-                  >
-                    <Check size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => {
-                      setTempBudget(budget);
-                      setBudgetError("");
-                      setIsEditingBudget(false);
-                    }}
-                    aria-label="Cancel editing budget"
-                    style={{ width: "44px", padding: 0, flexShrink: 0 }}
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-                {budgetError && <span className="field-error">{budgetError}</span>}
-              </div>
-            )}
-          </div>
-
-          {!isExpensesLoaded ? (
-            <Skeleton style={{ width: "100%", height: "42px" }} />
-          ) : (
-            <div style={{ paddingTop: "16px", borderTop: "1px solid var(--border)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "8px", gap: "12px", flexWrap: "wrap" }}>
-                <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-main)" }}>
-                  {month === "All" ? "Target cap" : `${periodLabel} cap`}:{" "}
-                  <span className="font-mono-num">
-                    {currency}
-                    <AnimatedCounter value={effectiveBudget} />
-                  </span>
-                </span>
-                <span
-                  className="font-mono-num"
-                  style={{
-                    fontSize: "13px",
-                    fontWeight: 700,
-                    color: budgetPercent >= 100 ? "var(--danger)" : "var(--text-muted)",
-                  }}
-                >
-                  {Math.round(budgetPercent)}% used
-                </span>
-              </div>
-
-              <div className="progress-track">
-                <div
-                  className="progress-fill"
-                  style={{
-                    transform: `scaleX(${budgetRatio})`,
-                    backgroundColor:
-                      budgetPercent >= 100
-                        ? "var(--danger)"
-                        : budgetPercent >= alertThreshold
-                        ? "var(--warning)"
-                        : "var(--primary)",
-                  }}
-                />
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "10px", fontSize: "13px", flexWrap: "wrap", gap: "8px" }}>
-                <span className="font-mono-num" style={{ color: effectiveBudget - periodTotal >= 0 ? "var(--text-muted)" : "var(--danger)", fontWeight: 600 }}>
-                  {effectiveBudget - periodTotal >= 0
-                    ? `${currency}${(effectiveBudget - periodTotal).toLocaleString(undefined, { minimumFractionDigits: 2 })} remaining`
-                    : `${currency}${(periodTotal - effectiveBudget).toLocaleString(undefined, { minimumFractionDigits: 2 })} over budget`}
-                </span>
-                <Link
-                  to="/settings"
-                  style={{ fontSize: "12px", color: "var(--accent-text)", fontWeight: 700, textDecoration: "none" }}
-                >
-                  Alert threshold: {alertThreshold}% →
-                </Link>
-              </div>
-            </div>
-          )}
-        </motion.div>
-
-        <div className="dashboard-secondary-stack">
-          <motion.div variants={staggerItem} className="card card-interactive" style={{ flex: 1, display: "flex", alignItems: "center", gap: "16px" }}>
-            <div className="expense-icon-box" style={{ width: "48px", height: "48px" }} aria-hidden="true">
-              <BarChart3 size={22} />
-            </div>
-            <div>
-              <div className="card-label" style={{ marginBottom: "4px" }}>Average daily spend</div>
-              {!isExpensesLoaded ? (
-                <Skeleton style={{ width: "120px", height: "28px" }} />
-              ) : (
-                <div className="stats-value" style={{ fontSize: "1.65rem" }}>
-                  {currency}
-                  <AnimatedCounter value={dailyAvg} fractionDigits={2} />
-                </div>
-              )}
-            </div>
-          </motion.div>
-
-          <motion.div variants={staggerItem} className="card card-interactive" style={{ flex: 1, display: "flex", alignItems: "center", gap: "16px" }}>
-            <div
-              className="expense-icon-box"
-              style={{ width: "48px", height: "48px", background: "var(--accent-soft)", color: "var(--accent-text)" }}
-              aria-hidden="true"
-            >
-              {topCategory ? getCategoryIcon(topCategory.name) : <PieChartIcon size={22} />}
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div className="card-label" style={{ marginBottom: "4px" }}>Top category</div>
-              {!isExpensesLoaded ? (
-                <Skeleton style={{ width: "140px", height: "28px" }} />
-              ) : (
-                <div style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--text-main)", display: "flex", alignItems: "baseline", gap: "8px", flexWrap: "wrap" }}>
-                  <span>{topCategory ? topCategory.name : "None"}</span>
-                  {topCategory && periodTotal > 0 && (
-                    <span className="font-mono-num" style={{ fontSize: "13px", color: "var(--text-muted)" }}>
-                      {Math.round((topCategory.value / periodTotal) * 100)}%
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </motion.div>
-        </div>
-      </motion.div>
-
-      {/* Main Visualizations Row */}
-      <div className="dashboard-charts-grid">
-        <div className="card card-static">
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <TrendingDown size={18} color="var(--primary)" aria-hidden="true" />
-              <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>Cashflow trend</h3>
             </div>
           </div>
-          {!isExpensesLoaded ? (
-            <div style={{ height: "280px", display: "flex", alignItems: "flex-end", gap: "10px", paddingBottom: "16px" }}>
-              {[40, 70, 45, 90, 60, 80, 50].map((h, i) => (
-                <Skeleton key={i} style={{ flex: 1, height: `${h}%` }} />
-              ))}
+          {budgetError && (
+            <div className="field-error" style={{ marginTop: "8px" }}>
+              {budgetError}
             </div>
-          ) : chartData.length > 0 ? (
-            <div style={{ height: "280px", width: "100%" }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -16, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorAmount" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="displayDate"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "var(--text-muted)", fontSize: 12, fontWeight: 600 }}
-                    dy={8}
-                  />
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "var(--text-muted)", fontSize: 12, fontWeight: 600 }}
-                    dx={-4}
-                    tickFormatter={(val) => `${currency}${val}`}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--bg-card)",
-                      borderRadius: "10px",
-                      border: "1px solid var(--border-strong)",
-                      boxShadow: "var(--shadow-md)",
-                      fontWeight: 600,
-                      color: "var(--text-main)",
-                    }}
-                    itemStyle={{ color: "var(--primary)", fontWeight: 700 }}
-                    formatter={(value) => [`${currency}${Number(value).toFixed(2)}`, "Spent"]}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="amount"
-                    stroke="var(--primary)"
-                    strokeWidth={2.5}
-                    fillOpacity={1}
-                    fill="url(#colorAmount)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <EmptyState
-              type="dashboard"
-              title="No trend data yet"
-              subtitle="Daily spending bars will appear once you log expenses in this period."
-              hideAction
-            />
           )}
         </div>
+      )}
 
-        <div className="card card-static" style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
-            <PieChartIcon size={18} color="var(--primary)" aria-hidden="true" />
-            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>Category split</h3>
-          </div>
-          {!isExpensesLoaded ? (
-            <div style={{ height: "240px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "16px" }}>
-              <Skeleton variant="circle" style={{ width: "150px", height: "150px" }} />
-              <div style={{ display: "flex", gap: "10px" }}>
-                <Skeleton style={{ width: "48px", height: "16px" }} />
-                <Skeleton style={{ width: "48px", height: "16px" }} />
-                <Skeleton style={{ width: "48px", height: "16px" }} />
-              </div>
-            </div>
-          ) : categoryTotalsArr.length > 0 ? (
-            <>
-              <div style={{ height: "210px", width: "100%", margin: "auto 0" }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={categoryTotalsArr}
-                      innerRadius={50}
-                      outerRadius={80}
-                      paddingAngle={3}
-                      dataKey="value"
-                      stroke="none"
-                    >
-                      {categoryTotalsArr.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(value) => [`${currency}${Number(value).toFixed(2)}`, "Spent"]}
-                      contentStyle={{
-                        backgroundColor: "var(--bg-card)",
-                        borderRadius: "10px",
-                        border: "1px solid var(--border-strong)",
-                        fontWeight: 600,
-                        color: "var(--text-main)",
-                        boxShadow: "var(--shadow-md)",
-                      }}
-                      itemStyle={{ color: "var(--text-main)", fontWeight: 700 }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", justifyContent: "center", marginTop: "12px" }}>
-                {categoryTotalsArr.slice(0, 4).map((cat, i) => (
-                  <div
-                    key={cat.name}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      fontSize: "12px",
-                      fontWeight: 600,
-                      padding: "4px 10px",
-                      background: "var(--bg-subtle)",
-                      borderRadius: "999px",
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: "8px",
-                        height: "8px",
-                        borderRadius: "50%",
-                        background: CHART_COLORS[i % CHART_COLORS.length],
-                      }}
-                    />
-                    <span>{cat.name}</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : (
-            <EmptyState
-              type="reports"
-              title="No distribution data"
-              subtitle="Add transactions to see your category split."
-              hideAction
-            />
-          )}
-        </div>
+      {/* Main 65% / 35% Analytical Grid: Cumulative Forecast + AI Executive Brief */}
+      <div className="dashboard-intel-grid">
+        <CumulativeForecastChart
+          data={intel?.forecastSeries || []}
+          isLoaded={isExpensesLoaded}
+          effectiveBudget={effectiveBudget}
+          currency={currency}
+          periodLabel={periodLabel}
+          isMonthly={intel?.isMonthly ?? true}
+        />
+
+        <ExecutiveBriefCard
+          brief={intel?.executiveBrief || []}
+          isLoaded={isExpensesLoaded}
+          onOpenReports={() => navigate("/reports")}
+        />
       </div>
 
-      {/* Money Analyzer */}
+      {/* Full-Width Category Variance & Forecast Matrix */}
+      <CategoryVarianceMatrix
+        rows={intel?.categoryMatrix || []}
+        isLoaded={isExpensesLoaded}
+        currency={currency}
+        selectedCategory={selectedCategory}
+        onSelectCategory={setSelectedCategory}
+      />
+
+      {/* Money Analyzer (AI Deep Intelligence) */}
       <MoneyAnalyzer
         expenses={expenses}
         isExpensesLoaded={isExpensesLoaded}
@@ -570,19 +284,21 @@ function Dashboard({
         month={month}
       />
 
-      {/* Recent Transactions */}
+      {/* Recent Ledger Transactions */}
       <section className="card card-static">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", gap: "12px", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "18px", gap: "12px", flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <Wallet size={18} color="var(--primary)" aria-hidden="true" />
-            <h3 style={{ margin: 0, fontSize: "18px", fontWeight: 700 }}>Recent transactions</h3>
+            <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 700 }}>
+              {selectedCategory ? `Recent ledger · ${selectedCategory}` : "Recent ledger"}
+            </h3>
           </div>
           <button
             type="button"
             className="btn-secondary"
             onClick={() => navigate("/expenses")}
           >
-            <span>Open ledger</span>
+            <span>Open full ledger</span>
             <ArrowRight size={15} aria-hidden="true" />
           </button>
         </div>
@@ -602,16 +318,20 @@ function Dashboard({
               </li>
             ))}
           </ul>
-        ) : periodExpenses.length === 0 ? (
+        ) : filteredLedgerExpenses.length === 0 ? (
           <EmptyState
             type="dashboard"
             title="Quiet period"
-            subtitle="No expenses logged for this timeframe yet."
+            subtitle={
+              selectedCategory
+                ? `No transactions recorded under ${selectedCategory} for ${periodLabel}.`
+                : "No expenses logged for this timeframe yet."
+            }
             action={{ label: "Add transaction", onClick: () => navigate("/expenses") }}
           />
         ) : (
           <ul className="expense-list">
-            {periodExpenses
+            {filteredLedgerExpenses
               .slice(-6)
               .reverse()
               .map((exp) => (
@@ -632,7 +352,7 @@ function Dashboard({
                       </div>
                     </div>
                   </div>
-                  <div className="expense-item-amount">
+                  <div className="expense-item-amount font-mono-num">
                     -{currency}{Number(exp.amount).toFixed(2)}
                   </div>
                 </li>

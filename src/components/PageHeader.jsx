@@ -9,7 +9,7 @@ function PageHeader({ title, subtitle, eyebrow = "ExoVault", actions }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: DURATION.normal, ease: EASE.out }}
     >
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div className="page-header-copy">
         {eyebrow && (
           <div className="page-eyebrow">
             <span className="page-eyebrow-rule" aria-hidden="true" />
