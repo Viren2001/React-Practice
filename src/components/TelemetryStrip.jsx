@@ -120,7 +120,7 @@ export default function TelemetryStrip({
       delta: <DeltaPill value={burnDeltaPct} />,
       sub: <span>vs. prior period avg</span>,
       sparkline: recent12.slice(-7),
-      sparkColor: "#2B5B84",
+      sparkColor: "var(--info)",
       icon: TrendingUp,
     },
     {

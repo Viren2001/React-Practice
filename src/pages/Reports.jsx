@@ -28,14 +28,14 @@ import {
 } from "recharts";
 
 const CHART_COLORS = [
-  "#1B4D3E",
-  "#C44D2D",
-  "#2D6A4F",
-  "#D97706",
-  "#2B5B84",
-  "#6D597A",
-  "#595D62",
-  "#8C4A32",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
+  "var(--chart-7)",
+  "var(--chart-8)",
 ];
 
 function Reports({

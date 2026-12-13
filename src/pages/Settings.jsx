@@ -41,7 +41,7 @@ function Settings({
   retrySync,
 }) {
   const { currentUser } = useAuth();
-  const { isDarkMode, toggleTheme } = useTheme();
+  const { isDarkMode, toggleTheme, palette, setPalette, palettes } = useTheme();
   const toast = useToast();
 
   const [monthlyBudget, setMonthlyBudget] = useState(0);
@@ -343,6 +343,49 @@ function Settings({
                   {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
                   <span>{isDarkMode ? "Light mode" : "Dark mode"}</span>
                 </button>
+              </div>
+              <div className="settings-divider" />
+              <div className="palette-picker-block">
+                <div>
+                  <div className="settings-item-label">Color palette</div>
+                  <div className="settings-item-desc">Personalize your ledger, cards, and chart colors</div>
+                </div>
+                <div className="palette-grid" role="group" aria-label="Color palette">
+                  {palettes.map((item) => {
+                    const isSelected = palette === item.id;
+                    const swatches = isDarkMode ? item.swatches.dark : item.swatches.light;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`palette-option${isSelected ? " active" : ""}`}
+                        onClick={() => setPalette(item.id)}
+                        aria-pressed={isSelected}
+                      >
+                        <span className="palette-option-main">
+                          <span className="palette-swatches" aria-hidden="true">
+                            {swatches.map((hex, idx) => (
+                              <span
+                                key={idx}
+                                className="palette-swatch"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                          <span className="palette-meta">
+                            <span className="palette-name" style={{ display: "block" }}>
+                              {item.name}
+                            </span>
+                            <span className="palette-desc" style={{ display: "block" }}>
+                              {item.description}
+                            </span>
+                          </span>
+                        </span>
+                        {isSelected && <Check size={15} className="palette-check" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <div className="settings-divider" />
               <div className="settings-row">
