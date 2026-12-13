@@ -41,6 +41,11 @@ export const PALETTES = [
 
 const VALID_PALETTE_IDS = new Set(PALETTES.map((p) => p.id));
 
+function buildFaviconDataUri(primary, accent, markColor) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="${primary}"/><path d="M10 10.5H21M10 16H18.5M10 21.5H21" stroke="${markColor}" stroke-width="2.6" stroke-linecap="round"/><circle cx="22.5" cy="16" r="2.2" fill="${accent}"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 const ThemeContext = createContext();
 
 export const ThemeProvider = ({ children }) => {
@@ -67,6 +72,27 @@ export const ThemeProvider = ({ children }) => {
     localStorage.setItem('palette', palette);
     document.documentElement.dataset.palette = palette;
   }, [palette]);
+
+  useEffect(() => {
+    const activePalette = PALETTES.find((p) => p.id === palette) || PALETTES[0];
+    const [bg, primary, accent] = isDarkMode
+      ? activePalette.swatches.dark
+      : activePalette.swatches.light;
+    const markColor = isDarkMode ? bg : '#FAF8F4';
+
+    const iconLink = document.querySelector("link[rel='icon']");
+    if (iconLink) {
+      iconLink.setAttribute('href', buildFaviconDataUri(primary, accent, markColor));
+    }
+
+    let themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (!themeMeta) {
+      themeMeta = document.createElement('meta');
+      themeMeta.setAttribute('name', 'theme-color');
+      document.head.appendChild(themeMeta);
+    }
+    themeMeta.setAttribute('content', primary);
+  }, [palette, isDarkMode]);
 
   const toggleTheme = () => setIsDarkMode((prev) => !prev);
 

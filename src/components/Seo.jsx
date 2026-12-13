@@ -52,7 +52,9 @@ export default function Seo({
     upsertMeta("name", "keywords", keywords);
     upsertMeta("name", "author", SITE_NAME);
     upsertMeta("name", "robots", robots);
-    upsertMeta("name", "theme-color", "#1B4D3E");
+    if (!document.querySelector('meta[name="theme-color"]')) {
+      upsertMeta("name", "theme-color", "#1B4D3E");
+    }
 
     upsertMeta("property", "og:site_name", SITE_NAME);
     upsertMeta("property", "og:title", pageTitle);
