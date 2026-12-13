@@ -1,4 +1,5 @@
 import React from "react";
+import { motion } from "framer-motion";
 import {
   ComposedChart,
   Area,
@@ -13,6 +14,7 @@ import {
 import { Activity } from "lucide-react";
 import EmptyState from "./EmptyState";
 import Skeleton from "./Skeleton";
+import { DURATION, EASE } from "../utils/motionPresets";
 
 function ForecastTooltip({ active, payload, label, currency }) {
   if (!active || !payload || payload.length === 0) return null;
@@ -122,7 +124,14 @@ export default function CumulativeForecastChart({
           hideAction
         />
       ) : (
-        <div className="chart-container" style={{ height: "300px" }}>
+        <motion.div
+          key={periodLabel}
+          className="chart-container"
+          style={{ height: "300px" }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: DURATION.normal, ease: EASE.out }}
+        >
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={data} margin={{ top: 12, right: 14, left: 4, bottom: 4 }}>
               <defs>
@@ -180,6 +189,8 @@ export default function CumulativeForecastChart({
                 fillOpacity={1}
                 fill="url(#actualBurnFill)"
                 connectNulls={false}
+                animationDuration={650}
+                animationEasing="ease-out"
               />
 
               <Line
@@ -190,10 +201,12 @@ export default function CumulativeForecastChart({
                 strokeDasharray="5 4"
                 dot={false}
                 connectNulls={false}
+                animationDuration={750}
+                animationEasing="ease-out"
               />
             </ComposedChart>
           </ResponsiveContainer>
-        </div>
+        </motion.div>
       )}
     </section>
   );

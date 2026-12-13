@@ -1,6 +1,8 @@
 import React from "react";
+import { motion } from "framer-motion";
 import { Sparkles, AlertCircle, CheckCircle2, Eye } from "lucide-react";
 import Skeleton from "./Skeleton";
+import { staggerContainer, staggerItem } from "../utils/motionPresets";
 
 const SEVERITY_META = {
   action: { label: "Action", icon: AlertCircle, className: "brief-pill-action" },
@@ -39,12 +41,17 @@ export default function ExecutiveBriefCard({ brief = [], isLoaded = true, onOpen
           Log at least a few transactions in this period to unlock automated variance, drift, and anomaly signals.
         </div>
       ) : (
-        <ol className="executive-brief-list">
+        <motion.ol
+          className="executive-brief-list"
+          variants={staggerContainer}
+          initial="initial"
+          animate="animate"
+        >
           {brief.map((item, idx) => {
             const meta = SEVERITY_META[item.severity] || SEVERITY_META.healthy;
             const Icon = meta.icon;
             return (
-              <li key={item.id} className="executive-brief-item">
+              <motion.li key={item.id} className="executive-brief-item" variants={staggerItem}>
                 <div className="executive-brief-item-top">
                   <span className="executive-brief-index font-mono-num">0{idx + 1}</span>
                   <span className="executive-brief-item-title">{item.title}</span>
@@ -58,10 +65,10 @@ export default function ExecutiveBriefCard({ brief = [], isLoaded = true, onOpen
                   <span className="brief-confidence">{item.confidence}</span>
                   <span className="brief-impact">{item.impact}</span>
                 </div>
-              </li>
+              </motion.li>
             );
           })}
-        </ol>
+        </motion.ol>
       )}
     </section>
   );

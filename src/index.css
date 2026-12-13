@@ -379,6 +379,7 @@ textarea::placeholder {
 
 .card-static:hover {
   transform: none;
+  border-color: var(--border-strong);
 }
 
 .glass-effect {

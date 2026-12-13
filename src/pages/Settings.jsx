@@ -24,7 +24,8 @@ import {
   RefreshCw,
   Check,
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { DURATION, EASE, staggerContainer, staggerItem } from "../utils/motionPresets";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { exportToCSV } from "../utils/exportCSV";
 import { formatPeriodLabel } from "../utils/dateUtils";
@@ -248,26 +249,32 @@ function Settings({
         title="Preferences & budgets"
         subtitle="Configure monthly caps, per-category limits, currency, alert thresholds, and CSV backups."
         actions={
-          isDirty && (
-            <div
-              style={{
-                background: "var(--warning-soft)",
-                color: "var(--warning)",
-                padding: "8px 14px",
-                borderRadius: "var(--radius-md)",
-                fontSize: "12px",
-                fontWeight: 700,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "8px",
-                border: "1px solid rgba(154, 91, 12, 0.25)",
-              }}
-              role="status"
-            >
-              <AlertCircle size={15} aria-hidden="true" />
-              <span>Unsaved changes</span>
-            </div>
-          )
+          <AnimatePresence>
+            {isDirty && (
+              <motion.div
+                initial={{ opacity: 0, y: -4, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                transition={{ duration: DURATION.fast, ease: EASE.out }}
+                style={{
+                  background: "var(--warning-soft)",
+                  color: "var(--warning)",
+                  padding: "8px 14px",
+                  borderRadius: "var(--radius-md)",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  border: "1px solid rgba(154, 91, 12, 0.25)",
+                }}
+                role="status"
+              >
+                <AlertCircle size={15} aria-hidden="true" />
+                <span>Unsaved changes</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
         }
       />
 
@@ -295,9 +302,14 @@ function Settings({
           <Skeleton style={{ height: "140px" }} />
         </div>
       ) : (
-        <div className="settings-grid">
+        <motion.div
+          className="settings-grid"
+          variants={staggerContainer}
+          initial="initial"
+          animate="animate"
+        >
           {/* Profile Card */}
-          <div className="card card-static">
+          <motion.div variants={staggerItem} className="card card-static">
             <div className="settings-card-header">
               <User size={18} aria-hidden="true" />
               <h3>Account</h3>
@@ -313,10 +325,10 @@ function Settings({
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Appearance & Currency */}
-          <div className="card card-static" style={{ zIndex: 50 }}>
+          <motion.div variants={staggerItem} className="card card-static" style={{ zIndex: 50 }}>
             <div className="settings-card-header">
               <Palette size={18} aria-hidden="true" />
               <h3>Appearance &amp; currency</h3>
@@ -357,10 +369,10 @@ function Settings({
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Budget Allocation */}
-          <div className="card card-static">
+          <motion.div variants={staggerItem} className="card card-static">
             <div className="settings-card-header">
               <DollarSign size={18} aria-hidden="true" />
               <h3>Budget allocation</h3>
@@ -492,10 +504,10 @@ function Settings({
                 </button>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Alerts */}
-          <div className="card card-static">
+          <motion.div variants={staggerItem} className="card card-static">
             <div className="settings-card-header">
               <Bell size={18} aria-hidden="true" />
               <h3>Budget alerts</h3>
@@ -546,10 +558,10 @@ function Settings({
                 <span>Cap (100%)</span>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Export */}
-          <div className="card card-static">
+          <motion.div variants={staggerItem} className="card card-static">
             <div className="settings-card-header">
               <Download size={18} aria-hidden="true" />
               <h3>Data export</h3>
@@ -566,8 +578,8 @@ function Settings({
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
 
       <ConfirmDialog

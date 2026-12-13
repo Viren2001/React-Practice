@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { Link, useNavigate } from "react-router-dom";
@@ -11,7 +12,9 @@ import {
   AlertCircle,
   BarChart3,
   SlidersHorizontal,
+  Loader2,
 } from "lucide-react";
+import { DURATION, EASE, staggerContainer, staggerItem } from "../utils/motionPresets";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -85,19 +88,39 @@ export default function Login() {
           </button>
         </div>
 
-        <div className="auth-card-shell">
+        <motion.div
+          className="auth-card-shell"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION.slow, ease: EASE.out }}
+        >
           <h1>Sign in</h1>
           <p className="auth-subtitle">Open your ledger, budgets, and monthly reports.</p>
 
-          {error && (
-            <div className="auth-error" role="alert">
-              <AlertCircle size={18} aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          )}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                className="auth-error"
+                role="alert"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: DURATION.fast, ease: EASE.out }}
+              >
+                <AlertCircle size={18} aria-hidden="true" />
+                <span>{error}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          <form onSubmit={handleSubmit} noValidate>
-            <div className="auth-group">
+          <motion.form
+            onSubmit={handleSubmit}
+            noValidate
+            variants={staggerContainer}
+            initial="initial"
+            animate="animate"
+          >
+            <motion.div className="auth-group" variants={staggerItem}>
               <label htmlFor="login-email">Email</label>
               <input
                 id="login-email"
@@ -118,9 +141,9 @@ export default function Login() {
                   <span>{fieldErrors.email}</span>
                 </div>
               )}
-            </div>
+            </motion.div>
 
-            <div className="auth-group">
+            <motion.div className="auth-group" variants={staggerItem}>
               <label htmlFor="login-password">Password</label>
               <div className="auth-password-wrap">
                 <input
@@ -151,17 +174,29 @@ export default function Login() {
                   <span>{fieldErrors.password}</span>
                 </div>
               )}
-            </div>
+            </motion.div>
 
-            <button disabled={loading} className="btn-primary auth-button" type="submit">
-              {loading ? "Signing in..." : "Sign in"}
-            </button>
-          </form>
+            <motion.button
+              variants={staggerItem}
+              disabled={loading}
+              className="btn-primary auth-button"
+              type="submit"
+            >
+              {loading ? (
+                <>
+                  <Loader2 size={17} className="animate-spin" aria-hidden="true" />
+                  <span>Signing in...</span>
+                </>
+              ) : (
+                "Sign in"
+              )}
+            </motion.button>
+          </motion.form>
 
           <div className="auth-link">
             New to ExoVault? <Link to="/signup">Create an account</Link>
           </div>
-        </div>
+        </motion.div>
 
         <div className="auth-footer-note">
           Synced privately per user with Firebase Authentication &amp; Firestore.
@@ -169,7 +204,12 @@ export default function Login() {
       </div>
 
       <aside className="auth-right" aria-label="Product overview">
-        <div className="auth-right-content">
+        <motion.div
+          className="auth-right-content"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION.slow, delay: 0.08, ease: EASE.out }}
+        >
           <div className="auth-right-eyebrow">Your personal ledger</div>
           <h2 className="auth-right-title">Pick up where last month left off.</h2>
           <p className="auth-right-subtitle">
@@ -213,7 +253,7 @@ export default function Login() {
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       </aside>
     </div>
   );

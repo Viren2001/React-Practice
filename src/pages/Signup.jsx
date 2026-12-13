@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { Link, useNavigate } from "react-router-dom";
@@ -11,7 +12,9 @@ import {
   AlertCircle,
   PieChart,
   ReceiptText,
+  Loader2,
 } from "lucide-react";
+import { DURATION, EASE, staggerContainer, staggerItem } from "../utils/motionPresets";
 
 export default function Signup() {
   const [email, setEmail] = useState("");
@@ -89,19 +92,39 @@ export default function Signup() {
           </button>
         </div>
 
-        <div className="auth-card-shell">
+        <motion.div
+          className="auth-card-shell"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION.slow, ease: EASE.out }}
+        >
           <h1>Create account</h1>
           <p className="auth-subtitle">Start tracking expenses and budgets in under a minute.</p>
 
-          {error && (
-            <div className="auth-error" role="alert">
-              <AlertCircle size={18} aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          )}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                className="auth-error"
+                role="alert"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: DURATION.fast, ease: EASE.out }}
+              >
+                <AlertCircle size={18} aria-hidden="true" />
+                <span>{error}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          <form onSubmit={handleSubmit} noValidate>
-            <div className="auth-group">
+          <motion.form
+            onSubmit={handleSubmit}
+            noValidate
+            variants={staggerContainer}
+            initial="initial"
+            animate="animate"
+          >
+            <motion.div className="auth-group" variants={staggerItem}>
               <label htmlFor="signup-email">Email</label>
               <input
                 id="signup-email"
@@ -122,9 +145,9 @@ export default function Signup() {
                   <span>{fieldErrors.email}</span>
                 </div>
               )}
-            </div>
+            </motion.div>
 
-            <div className="auth-group">
+            <motion.div className="auth-group" variants={staggerItem}>
               <label htmlFor="signup-password">Password</label>
               <div className="auth-password-wrap">
                 <input
@@ -155,9 +178,9 @@ export default function Signup() {
                   <span>{fieldErrors.password}</span>
                 </div>
               )}
-            </div>
+            </motion.div>
 
-            <div className="auth-group">
+            <motion.div className="auth-group" variants={staggerItem}>
               <label htmlFor="signup-password-confirm">Confirm password</label>
               <input
                 id="signup-password-confirm"
@@ -180,17 +203,29 @@ export default function Signup() {
                   <span>{fieldErrors.passwordConfirm}</span>
                 </div>
               )}
-            </div>
+            </motion.div>
 
-            <button disabled={loading} className="btn-primary auth-button" type="submit">
-              {loading ? "Creating account..." : "Create free account"}
-            </button>
-          </form>
+            <motion.button
+              variants={staggerItem}
+              disabled={loading}
+              className="btn-primary auth-button"
+              type="submit"
+            >
+              {loading ? (
+                <>
+                  <Loader2 size={17} className="animate-spin" aria-hidden="true" />
+                  <span>Creating account...</span>
+                </>
+              ) : (
+                "Create free account"
+              )}
+            </motion.button>
+          </motion.form>
 
           <div className="auth-link">
             Already have an account? <Link to="/login">Sign in</Link>
           </div>
-        </div>
+        </motion.div>
 
         <div className="auth-footer-note">
           No bank login required. Export your data to CSV anytime.
@@ -198,7 +233,12 @@ export default function Signup() {
       </div>
 
       <aside className="auth-right" aria-label="What is included">
-        <div className="auth-right-content">
+        <motion.div
+          className="auth-right-content"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION.slow, delay: 0.08, ease: EASE.out }}
+        >
           <div className="auth-right-eyebrow">What is included</div>
           <h2 className="auth-right-title">A calm workspace for daily money habits.</h2>
           <p className="auth-right-subtitle">
@@ -225,7 +265,7 @@ export default function Signup() {
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       </aside>
     </div>
   );

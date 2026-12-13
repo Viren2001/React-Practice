@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { DURATION, EASE, collapseDrawer, listRow } from "../utils/motionPresets";
 import PageHeader from "../components/PageHeader";
 import ExpenseForm from "../components/ExpenseForm";
 import EditExpenseModal from "../components/EditExpenseModal";
@@ -279,27 +280,33 @@ function Expenses({
       )}
 
       {/* Collapsible Add Form */}
-      {showForm && (
-        <div
-          className="card card-static expense-form-card"
-          style={{
-            marginBottom: "24px",
-            borderColor: "var(--primary)",
-            zIndex: 55,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
-            <Plus size={18} color="var(--primary)" aria-hidden="true" />
-            <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>New transaction</h2>
-          </div>
-          <ExpenseForm
-            addExpense={handleAdd}
-            categories={categories}
-            addCategory={addCategory}
-            deleteCategory={deleteCategory}
-          />
-        </div>
-      )}
+      <AnimatePresence>
+        {showForm && (
+          <motion.div
+            className="card card-static expense-form-card"
+            variants={collapseDrawer}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            style={{
+              marginBottom: "24px",
+              borderColor: "var(--primary)",
+              zIndex: 55,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
+              <Plus size={18} color="var(--primary)" aria-hidden="true" />
+              <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>New transaction</h2>
+            </div>
+            <ExpenseForm
+              addExpense={handleAdd}
+              categories={categories}
+              addCategory={addCategory}
+              deleteCategory={deleteCategory}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Filter Controls */}
       <div className="card card-static" style={{ marginBottom: "24px", zIndex: 45 }}>
@@ -365,17 +372,22 @@ function Expenses({
           />
         </div>
 
-        {showAdvancedFilters && (
-          <div
-            style={{
-              marginTop: "20px",
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-              gap: "16px",
-              paddingTop: "20px",
-              borderTop: "1px solid var(--border)",
-            }}
-          >
+        <AnimatePresence>
+          {showAdvancedFilters && (
+            <motion.div
+              variants={collapseDrawer}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              style={{
+                marginTop: "20px",
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: "16px",
+                paddingTop: "20px",
+                borderTop: "1px solid var(--border)",
+              }}
+            >
             <div className="form-group">
               <label>Amount range ({currency})</label>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -415,8 +427,9 @@ function Expenses({
                 />
               </div>
             </div>
-          </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <div style={{ marginTop: "16px", position: "relative", display: "flex", alignItems: "center" }}>
           <Search
@@ -532,10 +545,14 @@ function Expenses({
         ) : (
           <>
             <ul className="expense-list" style={{ marginBottom: selectedIds.length > 0 ? "72px" : 0 }}>
-              {sortedExpenses.map((exp) => {
+              {sortedExpenses.map((exp, idx) => {
                 const isSelected = selectedIds.includes(exp.id);
                 return (
-                  <li key={exp.id} className={`expense-item ${isSelected ? "selected" : ""}`}>
+                  <motion.li
+                    key={exp.id}
+                    className={`expense-item ${isSelected ? "selected" : ""}`}
+                    {...listRow(idx)}
+                  >
                     <div className="expense-item-left">
                       <button
                         type="button"
@@ -604,29 +621,34 @@ function Expenses({
                         </button>
                       </div>
                     </div>
-                  </li>
+                  </motion.li>
                 );
               })}
             </ul>
 
-            {selectedIds.length > 0 && (
-              <div
-                style={{
-                  position: "sticky",
-                  bottom: "16px",
-                  background: "var(--bg-sidebar)",
-                  color: "var(--text-on-dark)",
-                  padding: "12px 16px",
-                  borderRadius: "var(--radius-lg)",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  boxShadow: "var(--shadow-lg)",
-                  gap: "12px",
-                  flexWrap: "wrap",
-                  zIndex: 20,
-                }}
-              >
+            <AnimatePresence>
+              {selectedIds.length > 0 && (
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 12 }}
+                  transition={{ duration: DURATION.fast, ease: EASE.out }}
+                  style={{
+                    position: "sticky",
+                    bottom: "16px",
+                    background: "var(--bg-sidebar)",
+                    color: "var(--text-on-dark)",
+                    padding: "12px 16px",
+                    borderRadius: "var(--radius-lg)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    boxShadow: "var(--shadow-lg)",
+                    gap: "12px",
+                    flexWrap: "wrap",
+                    zIndex: 20,
+                  }}
+                >
                 <div style={{ fontWeight: 700, fontSize: "14px" }}>
                   {selectedIds.length} selected
                 </div>
@@ -651,8 +673,9 @@ function Expenses({
                     <span>Delete selected</span>
                   </button>
                 </div>
-              </div>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </>
         )}
       </div>
