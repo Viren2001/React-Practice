@@ -47,7 +47,7 @@ function ForecastTooltip({ active, payload, label, currency }) {
         )}
         {row.movingAvg7d !== undefined && (
           <div className="forecast-tooltip-row">
-            <span className="forecast-dot" style={{ background: "#2B5B84" }} />
+            <span className="forecast-dot" style={{ background: "var(--info)" }} />
             <span>7d Daily Avg</span>
             <strong>
               {currency}
@@ -136,8 +136,8 @@ export default function CumulativeForecastChart({
             <ComposedChart data={data} margin={{ top: 12, right: 14, left: 4, bottom: 4 }}>
               <defs>
                 <linearGradient id="actualBurnFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#1B4D3E" stopOpacity={0.18} />
-                  <stop offset="95%" stopColor="#1B4D3E" stopOpacity={0.01} />
+                  <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.18} />
+                  <stop offset="95%" stopColor="var(--primary)" stopOpacity={0.01} />
                 </linearGradient>
               </defs>
 
@@ -175,7 +175,7 @@ export default function CumulativeForecastChart({
                 type="monotone"
                 dataKey="confidenceBand"
                 stroke="none"
-                fill="#B84325"
+                fill="var(--accent)"
                 fillOpacity={0.09}
                 connectNulls={false}
                 isAnimationActive={false}
@@ -184,7 +184,7 @@ export default function CumulativeForecastChart({
               <Area
                 type="monotone"
                 dataKey="actual"
-                stroke="#1B4D3E"
+                stroke="var(--primary)"
                 strokeWidth={2.5}
                 fillOpacity={1}
                 fill="url(#actualBurnFill)"
@@ -196,7 +196,7 @@ export default function CumulativeForecastChart({
               <Line
                 type="monotone"
                 dataKey="forecast"
-                stroke="#B84325"
+                stroke="var(--accent)"
                 strokeWidth={2}
                 strokeDasharray="5 4"
                 dot={false}
