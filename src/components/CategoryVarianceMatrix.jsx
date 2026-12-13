@@ -1,8 +1,10 @@
 import React from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Layers, X } from "lucide-react";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { MicroSparkline } from "./TelemetryStrip";
 import Skeleton from "./Skeleton";
+import { DURATION, EASE, fadeUp, listRow } from "../utils/motionPresets";
 
 export default function CategoryVarianceMatrix({
   rows = [],
@@ -12,7 +14,11 @@ export default function CategoryVarianceMatrix({
   onSelectCategory,
 }) {
   return (
-    <section className="card card-static variance-matrix-card" aria-label="Category Variance and Forecast Matrix">
+    <motion.section
+      className="card card-static variance-matrix-card"
+      aria-label="Category Variance and Forecast Matrix"
+      {...fadeUp}
+    >
       <div className="variance-matrix-header">
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <Layers size={18} color="var(--primary)" aria-hidden="true" />
@@ -26,17 +32,23 @@ export default function CategoryVarianceMatrix({
           </div>
         </div>
 
-        {selectedCategory && (
-          <button
-            type="button"
-            className="btn-secondary"
-            style={{ fontSize: "12.5px", padding: "6px 12px" }}
-            onClick={() => onSelectCategory(null)}
-          >
-            <X size={13} aria-hidden="true" />
-            <span>Clear filter: {selectedCategory}</span>
-          </button>
-        )}
+        <AnimatePresence>
+          {selectedCategory && (
+            <motion.button
+              type="button"
+              className="btn-secondary"
+              style={{ fontSize: "12.5px", padding: "6px 12px" }}
+              onClick={() => onSelectCategory(null)}
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.94 }}
+              transition={{ duration: DURATION.fast, ease: EASE.out }}
+            >
+              <X size={13} aria-hidden="true" />
+              <span>Clear filter: {selectedCategory}</span>
+            </motion.button>
+          )}
+        </AnimatePresence>
       </div>
 
       {!isLoaded ? (
@@ -64,15 +76,16 @@ export default function CategoryVarianceMatrix({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => {
+              {rows.map((row, idx) => {
                 const isSelected = selectedCategory === row.category;
                 const baseline = row.budgetCap > 0 ? row.budgetCap : row.priorAvg;
                 const ratio = baseline > 0 ? Math.min(row.mtdSpend / baseline, 1) : 0;
 
                 return (
-                  <tr
+                  <motion.tr
                     key={row.category}
                     className={isSelected ? "variance-row-selected" : "variance-row"}
+                    {...listRow(idx)}
                     onClick={() => onSelectCategory(isSelected ? null : row.category)}
                     tabIndex={0}
                     onKeyDown={(e) => {
@@ -112,10 +125,14 @@ export default function CategoryVarianceMatrix({
                             </span>
                           </span>
                           <div className="variance-mini-bar">
-                            <div
+                            <motion.div
                               className="variance-mini-bar-fill"
+                              initial={{ scaleX: 0 }}
+                              animate={{ scaleX: ratio }}
+                              transition={{ duration: 0.5, ease: EASE.out }}
                               style={{
-                                width: `${Math.round(ratio * 100)}%`,
+                                width: "100%",
+                                transformOrigin: "left center",
                                 backgroundColor:
                                   row.status === "over"
                                     ? "var(--danger)"
@@ -170,13 +187,13 @@ export default function CategoryVarianceMatrix({
                         {row.status === "over" ? "Over" : row.status === "watch" ? "Watch" : "On Track"}
                       </span>
                     </td>
-                  </tr>
+                  </motion.tr>
                 );
               })}
             </tbody>
           </table>
         </div>
       )}
-    </section>
+    </motion.section>
   );
 }

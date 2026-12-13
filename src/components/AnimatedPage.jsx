@@ -7,6 +7,7 @@ export default function AnimatedPage({ children, className = "" }) {
       className={className}
       initial={pageTransition.initial}
       animate={pageTransition.animate}
+      exit={pageTransition.exit}
       style={{ width: "100%", minHeight: "100%" }}
     >
       {children}

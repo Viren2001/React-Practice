@@ -109,12 +109,20 @@
 }
 
 .nav-item.active {
-  background-color: var(--accent);
   color: var(--text-on-accent);
+}
+
+.nav-active-pill {
+  position: absolute;
+  inset: 0;
+  background-color: var(--accent);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
+  z-index: 0;
 }
 
 .nav-item.active:hover {
+  background-color: transparent;
   transform: none;
 }
 

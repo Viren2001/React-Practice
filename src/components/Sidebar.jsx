@@ -112,15 +112,30 @@ function Sidebar() {
         <nav className="nav">
           {navLinks.map((item) => {
             const Icon = item.icon;
+            const isActive =
+              item.path === "/"
+                ? location.pathname === "/"
+                : location.pathname.startsWith(item.path);
             return (
               <NavLink
                 key={item.path}
                 to={item.path}
                 end={item.path === "/"}
-                className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+                className={`nav-item ${isActive ? "active" : ""}`}
+                style={{ position: "relative" }}
               >
-                <Icon size={18} aria-hidden="true" />
-                <span className="nav-label">{item.label}</span>
+                {isActive && (
+                  <motion.span
+                    layoutId="sidebarActivePill"
+                    className="nav-active-pill"
+                    aria-hidden="true"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <Icon size={18} aria-hidden="true" style={{ position: "relative", zIndex: 1 }} />
+                <span className="nav-label" style={{ position: "relative", zIndex: 1 }}>
+                  {item.label}
+                </span>
               </NavLink>
             );
           })}

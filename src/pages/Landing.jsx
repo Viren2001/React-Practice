@@ -1,6 +1,16 @@
 import React, { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  DURATION,
+  EASE,
+  staggerContainer,
+  staggerItem,
+  fadeUp,
+  scrollStaggerContainer,
+  scrollStaggerItem,
+  collapseDrawer,
+} from "../utils/motionPresets";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import {
@@ -86,45 +96,53 @@ export default function Landing() {
           </div>
         </nav>
 
-        {mobileMenuOpen && (
-          <div className="landing-mobile-drawer">
-            <a href="#features" className="landing-nav-link" onClick={() => setMobileMenuOpen(false)}>
-              Features
-            </a>
-            <a href="#ledger" className="landing-nav-link" onClick={() => setMobileMenuOpen(false)}>
-              Ledger
-            </a>
-            <a href="#workflow" className="landing-nav-link" onClick={() => setMobileMenuOpen(false)}>
-              Workflow
-            </a>
-            <Link to="/login" className="landing-nav-link" onClick={() => setMobileMenuOpen(false)}>
-              Sign in
-            </Link>
-          </div>
-        )}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              className="landing-mobile-drawer"
+              variants={collapseDrawer}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+            >
+              <a href="#features" className="landing-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                Features
+              </a>
+              <a href="#ledger" className="landing-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                Ledger
+              </a>
+              <a href="#workflow" className="landing-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                Workflow
+              </a>
+              <Link to="/login" className="landing-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                Sign in
+              </Link>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* SECTION 1: ASYMMETRIC SPLIT HERO */}
       <section className="landing-section hero-split">
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+          variants={staggerContainer}
+          initial="initial"
+          animate="animate"
         >
-          <div className="editorial-eyebrow">
+          <motion.div className="editorial-eyebrow" variants={staggerItem}>
             <span className="editorial-eyebrow-line" aria-hidden="true" />
             <span>Personal Expense Ledger</span>
-          </div>
+          </motion.div>
 
-          <h1 className="hero-h1">
+          <motion.h1 className="hero-h1" variants={staggerItem}>
             Know where your money goes. <em>Before the month ends.</em>
-          </h1>
+          </motion.h1>
 
-          <p className="hero-p">
+          <motion.p className="hero-p" variants={staggerItem}>
             ExoVault replaces messy spreadsheets with a calm daily ledger, category budget ceilings, recurring entry automation, and clear spending reports—synced privately to your account.
-          </p>
+          </motion.p>
 
-          <div className="hero-actions">
+          <motion.div className="hero-actions" variants={staggerItem}>
             <Link to="/signup" className="hero-primary-btn">
               <span>Open your free ledger</span>
               <ArrowRight size={18} aria-hidden="true" />
@@ -132,9 +150,9 @@ export default function Landing() {
             <Link to="/login" className="hero-secondary-btn">
               Sign in
             </Link>
-          </div>
+          </motion.div>
 
-          <div className="hero-meta-note">
+          <motion.div className="hero-meta-note" variants={staggerItem}>
             <span className="hero-meta-item">
               <CheckCircle2 size={15} color="var(--primary)" aria-hidden="true" />
               No bank credentials required
@@ -147,7 +165,7 @@ export default function Landing() {
               <CheckCircle2 size={15} color="var(--primary)" aria-hidden="true" />
               One-click CSV export
             </span>
-          </div>
+          </motion.div>
         </motion.div>
 
         {/* Live-styled Product Preview Card */}
@@ -155,7 +173,7 @@ export default function Landing() {
           className="hero-ledger-card"
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.36, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: DURATION.slow, delay: 0.14, ease: EASE.out }}
           aria-label="Sample ExoVault monthly ledger view"
         >
           <div className="hero-ledger-top">
@@ -170,16 +188,25 @@ export default function Landing() {
           </div>
 
           <div className="progress-track" style={{ marginBottom: "18px" }}>
-            <div
+            <motion.div
               className="progress-fill"
-              style={{ transform: "scaleX(0.61)", backgroundColor: "var(--primary)" }}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 0.61 }}
+              transition={{ duration: 0.65, delay: 0.28, ease: EASE.out }}
+              style={{ backgroundColor: "var(--primary)" }}
             />
           </div>
 
           <div className="card-label" style={{ marginBottom: "8px" }}>Recent entries</div>
           <div className="hero-ledger-rows">
-            {SAMPLE_LEDGER.map((row) => (
-              <div key={row.name} className="hero-ledger-row">
+            {SAMPLE_LEDGER.map((row, idx) => (
+              <motion.div
+                key={row.name}
+                className="hero-ledger-row"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DURATION.normal, delay: 0.24 + idx * 0.05, ease: EASE.out }}
+              >
                 <div>
                   <div style={{ fontWeight: 700, color: "var(--text-main)" }}>{row.name}</div>
                   <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
@@ -190,7 +217,7 @@ export default function Landing() {
                 <div className="font-mono-num" style={{ fontWeight: 700, color: "var(--text-main)" }}>
                   -₹{row.amount}
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         </motion.div>
@@ -201,7 +228,7 @@ export default function Landing() {
 
       {/* SECTION 2: ASYMMETRIC BENTO CAPABILITIES */}
       <section className="landing-section" id="features">
-        <div className="section-head-split">
+        <motion.div className="section-head-split" {...fadeUp}>
           <div>
             <div className="editorial-eyebrow">
               <span className="editorial-eyebrow-line" aria-hidden="true" />
@@ -212,10 +239,16 @@ export default function Landing() {
           <p className="section-lead">
             Every view focuses on a concrete decision: how much room is left this week, which category is drifting, and what recurring bills are coming up.
           </p>
-        </div>
+        </motion.div>
 
-        <div className="bento-features">
-          <div className="bento-card bento-card-highlight bento-span-7">
+        <motion.div
+          className="bento-features"
+          variants={scrollStaggerContainer}
+          initial="initial"
+          whileInView="whileInView"
+          viewport={{ once: true, margin: "-48px" }}
+        >
+          <motion.div variants={scrollStaggerItem} className="bento-card bento-card-highlight bento-span-7">
             <div className="bento-icon" aria-hidden="true">
               <Gauge size={20} />
             </div>
@@ -223,9 +256,9 @@ export default function Landing() {
             <p>
               Calculates a live 0–100 score from your budget adherence, daily burn velocity, category concentration, and logging consistency—paired with a compounding simulator to test savings rate adjustments.
             </p>
-          </div>
+          </motion.div>
 
-          <div className="bento-card bento-span-5">
+          <motion.div variants={scrollStaggerItem} className="bento-card bento-span-5">
             <div className="bento-icon" aria-hidden="true">
               <ReceiptText size={20} />
             </div>
@@ -233,9 +266,9 @@ export default function Landing() {
             <p>
               Upload a receipt image or type a plain sentence like “Spent 450 on coffee” to pre-fill merchant, amount, category, and date before saving.
             </p>
-          </div>
+          </motion.div>
 
-          <div className="bento-card bento-span-4">
+          <motion.div variants={scrollStaggerItem} className="bento-card bento-span-4">
             <div className="bento-icon" aria-hidden="true">
               <Repeat size={20} />
             </div>
@@ -243,9 +276,9 @@ export default function Landing() {
             <p>
               Mark rent, internet, or subscriptions once and ExoVault generates the current month’s entry automatically.
             </p>
-          </div>
+          </motion.div>
 
-          <div className="bento-card bento-span-4">
+          <motion.div variants={scrollStaggerItem} className="bento-card bento-span-4">
             <div className="bento-icon" aria-hidden="true">
               <SlidersHorizontal size={20} />
             </div>
@@ -253,9 +286,9 @@ export default function Landing() {
             <p>
               Set your warning level between 50% and 100% and assign per-category limits tailored to how you spend.
             </p>
-          </div>
+          </motion.div>
 
-          <div className="bento-card bento-span-4">
+          <motion.div variants={scrollStaggerItem} className="bento-card bento-span-4">
             <div className="bento-icon" aria-hidden="true">
               <ShieldCheck size={20} />
             </div>
@@ -263,14 +296,14 @@ export default function Landing() {
             <p>
               Every record is scoped to your Firebase Auth UID via Firestore security rules—no shared spreadsheets or bank scraping.
             </p>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       </section>
 
       {/* SECTION 3: LEDGER WALKTHROUGH */}
       <section className="landing-section" id="ledger">
         <div className="ledger-split">
-          <div className="ledger-table-card">
+          <motion.div className="ledger-table-card" {...fadeUp}>
             <div className="ledger-mock-row ledger-mock-head">
               <span>Merchant</span>
               <span>Category</span>
@@ -296,9 +329,9 @@ export default function Landing() {
               <span style={{ color: "var(--text-muted)" }}>Health</span>
               <span className="font-mono-num" style={{ fontWeight: 700 }}>-₹385.00</span>
             </div>
-          </div>
+          </motion.div>
 
-          <div>
+          <motion.div {...fadeUp}>
             <div className="editorial-eyebrow">
               <span className="editorial-eyebrow-line" aria-hidden="true" />
               <span>Transaction Ledger</span>
@@ -332,14 +365,14 @@ export default function Landing() {
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </section>
 
       {/* SECTION 4: WORKFLOW */}
       <section className="landing-section" id="workflow">
         <div className="workflow-split">
-          <div>
+          <motion.div {...fadeUp}>
             <div className="editorial-eyebrow">
               <span className="editorial-eyebrow-line" aria-hidden="true" />
               <span>How it works</span>
@@ -350,10 +383,16 @@ export default function Landing() {
             <p className="section-lead">
               No bank linking delays or onboarding questionnaires. Set your currency and monthly limit, then start logging.
             </p>
-          </div>
+          </motion.div>
 
-          <div className="workflow-list">
-            <div className="workflow-item">
+          <motion.div
+            className="workflow-list"
+            variants={scrollStaggerContainer}
+            initial="initial"
+            whileInView="whileInView"
+            viewport={{ once: true, margin: "-48px" }}
+          >
+            <motion.div variants={scrollStaggerItem} className="workflow-item">
               <div className="workflow-num">01</div>
               <div>
                 <h3 style={{ fontSize: "16px", marginBottom: "4px" }}>Create your account</h3>
@@ -361,8 +400,8 @@ export default function Landing() {
                   Sign up with email and password. Your ledger and settings sync across devices via Firebase.
                 </p>
               </div>
-            </div>
-            <div className="workflow-item">
+            </motion.div>
+            <motion.div variants={scrollStaggerItem} className="workflow-item">
               <div className="workflow-num">02</div>
               <div>
                 <h3 style={{ fontSize: "16px", marginBottom: "4px" }}>Set your budget &amp; alert threshold</h3>
@@ -370,8 +409,8 @@ export default function Landing() {
                   Choose your currency (`₹`, `$`, `€`, `£`, `¥`), set a monthly cap, and optionally cap individual categories.
                 </p>
               </div>
-            </div>
-            <div className="workflow-item">
+            </motion.div>
+            <motion.div variants={scrollStaggerItem} className="workflow-item">
               <div className="workflow-num">03</div>
               <div>
                 <h3 style={{ fontSize: "16px", marginBottom: "4px" }}>Log daily &amp; review weekly</h3>
@@ -379,14 +418,14 @@ export default function Landing() {
                   Auto-categorization suggests tags as you type, while the dashboard flags pacing changes early.
                 </p>
               </div>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         </div>
       </section>
 
       {/* SECTION 5: CLOSING CTA */}
       <section className="landing-section" style={{ paddingTop: "var(--space-4)" }}>
-        <div className="closing-banner">
+        <motion.div className="closing-banner" {...fadeUp}>
           <div>
             <h2>Start tracking this month with clarity.</h2>
             <p>
@@ -397,7 +436,7 @@ export default function Landing() {
             <span>Create free account</span>
             <ArrowRight size={18} aria-hidden="true" />
           </Link>
-        </div>
+        </motion.div>
       </section>
 
       {/* FOOTER */}

@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect, useId } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, Search, Check, Trash2 } from "lucide-react";
+import { dropdownMenu } from "../utils/motionPresets";
 
 const CustomDropdown = ({
   options = [],
@@ -118,71 +120,79 @@ const CustomDropdown = ({
         />
       </button>
 
-      {isOpen && (
-        <div className="custom-dropdown-menu">
-          {searchable && (
-            <div className="dropdown-search">
-              <Search size={14} aria-hidden="true" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                aria-label="Filter options"
-                placeholder="Search..."
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setActiveIndex(0);
-                }}
-                onClick={(e) => e.stopPropagation()}
-              />
-            </div>
-          )}
-          <ul id={listboxId} role="listbox" className="dropdown-options">
-            {filteredOptions.length > 0 ? (
-              filteredOptions.map((opt, i) => {
-                const isSelected = value === opt;
-                const isFocused = i === activeIndex;
-                return (
-                  <li
-                    key={opt}
-                    role="option"
-                    aria-selected={isSelected}
-                    className={`dropdown-option ${isSelected ? "selected" : ""} ${
-                      isFocused ? "focused" : ""
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      className="dropdown-option-btn"
-                      onClick={() => selectOption(opt)}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            className="custom-dropdown-menu"
+            variants={dropdownMenu}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+          >
+            {searchable && (
+              <div className="dropdown-search">
+                <Search size={14} aria-hidden="true" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  aria-label="Filter options"
+                  placeholder="Search..."
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setActiveIndex(0);
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              </div>
+            )}
+            <ul id={listboxId} role="listbox" className="dropdown-options">
+              {filteredOptions.length > 0 ? (
+                filteredOptions.map((opt, i) => {
+                  const isSelected = value === opt;
+                  const isFocused = i === activeIndex;
+                  return (
+                    <li
+                      key={opt}
+                      role="option"
+                      aria-selected={isSelected}
+                      className={`dropdown-option ${isSelected ? "selected" : ""} ${
+                        isFocused ? "focused" : ""
+                      }`}
                     >
-                      <span className="option-text" style={{ flex: 1 }}>
-                        {opt}
-                      </span>
-                      {isSelected && <Check size={14} aria-hidden="true" />}
-                    </button>
-                    {onDelete && opt !== "+ Add New" && opt !== "ADD_NEW" && (
                       <button
                         type="button"
-                        className="dropdown-option-delete"
-                        aria-label={`Delete category ${opt}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDelete(opt);
-                        }}
+                        className="dropdown-option-btn"
+                        onClick={() => selectOption(opt)}
                       >
-                        <Trash2 size={14} aria-hidden="true" />
+                        <span className="option-text" style={{ flex: 1 }}>
+                          {opt}
+                        </span>
+                        {isSelected && <Check size={14} aria-hidden="true" />}
                       </button>
-                    )}
-                  </li>
-                );
-              })
-            ) : (
-              <li className="dropdown-no-results">No matching options</li>
-            )}
-          </ul>
-        </div>
-      )}
+                      {onDelete && opt !== "+ Add New" && opt !== "ADD_NEW" && (
+                        <button
+                          type="button"
+                          className="dropdown-option-delete"
+                          aria-label={`Delete category ${opt}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete(opt);
+                          }}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })
+              ) : (
+                <li className="dropdown-no-results">No matching options</li>
+              )}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

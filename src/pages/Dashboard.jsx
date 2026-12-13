@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  collapseDrawer,
+  fadeUp,
+  listRow,
+  modalOverlay,
+  modalContent,
+} from "../utils/motionPresets";
 import PageHeader from "../components/PageHeader";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { useNavigate } from "react-router-dom";
@@ -183,8 +190,15 @@ function Dashboard({
       />
 
       {/* Inline Monthly Cap Editor Drawer */}
-      {isEditingBudget && (
-        <div className="card card-static budget-inline-editor">
+      <AnimatePresence>
+        {isEditingBudget && (
+          <motion.div
+            className="card card-static budget-inline-editor"
+            variants={collapseDrawer}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+          >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", flexWrap: "wrap" }}>
             <div>
               <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-main)" }}>
@@ -245,11 +259,12 @@ function Dashboard({
               {budgetError}
             </div>
           )}
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main 65% / 35% Analytical Grid: Cumulative Forecast + AI Executive Brief */}
-      <div className="dashboard-intel-grid">
+      <motion.div className="dashboard-intel-grid" {...fadeUp}>
         <CumulativeForecastChart
           data={intel?.forecastSeries || []}
           isLoaded={isExpensesLoaded}
@@ -264,7 +279,7 @@ function Dashboard({
           isLoaded={isExpensesLoaded}
           onOpenReports={() => navigate("/reports")}
         />
-      </div>
+      </motion.div>
 
       {/* Full-Width Category Variance & Forecast Matrix */}
       <CategoryVarianceMatrix
@@ -285,7 +300,7 @@ function Dashboard({
       />
 
       {/* Recent Ledger Transactions */}
-      <section className="card card-static">
+      <motion.section className="card card-static" {...fadeUp}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "18px", gap: "12px", flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <Wallet size={18} color="var(--primary)" aria-hidden="true" />
@@ -334,8 +349,12 @@ function Dashboard({
             {filteredLedgerExpenses
               .slice(-6)
               .reverse()
-              .map((exp) => (
-                <li key={exp.id} className="expense-item">
+              .map((exp, idx) => (
+                <motion.li
+                  key={exp.id}
+                  className="expense-item"
+                  {...listRow(idx)}
+                >
                   <div className="expense-item-left">
                     <div className="expense-icon-box" aria-hidden="true">
                       {getCategoryIcon(exp.category)}
@@ -355,29 +374,35 @@ function Dashboard({
                   <div className="expense-item-amount font-mono-num">
                     -{currency}{Number(exp.amount).toFixed(2)}
                   </div>
-                </li>
+                </motion.li>
               ))}
           </ul>
         )}
-      </section>
+      </motion.section>
 
       {/* Budget Alert Dialog */}
-      {showBudgetModal && (
-        <div
-          className="modal-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="budget-alert-title"
-          onClick={() => setShowBudgetModal(false)}
-        >
+      <AnimatePresence>
+        {showBudgetModal && (
           <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="modal-content"
-            style={{ maxWidth: "420px", padding: "24px" }}
-            onClick={(e) => e.stopPropagation()}
+            className="modal-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="budget-alert-title"
+            variants={modalOverlay}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            onClick={() => setShowBudgetModal(false)}
           >
+            <motion.div
+              variants={modalContent}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="modal-content"
+              style={{ maxWidth: "420px", padding: "24px" }}
+              onClick={(e) => e.stopPropagation()}
+            >
             <div style={{ display: "flex", alignItems: "center", gap: "12px", color: periodTotal >= effectiveBudget ? "var(--danger)" : "var(--warning)", marginBottom: "12px" }}>
               <AlertTriangle size={24} aria-hidden="true" />
               <h2 id="budget-alert-title" style={{ margin: 0, fontSize: "20px", fontFamily: "var(--font-display)" }}>
@@ -402,9 +427,10 @@ function Dashboard({
                 Dismiss
               </button>
             </div>
+            </motion.div>
           </motion.div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
     </div>
   );
 }
