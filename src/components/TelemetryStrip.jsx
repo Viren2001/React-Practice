@@ -1,9 +1,7 @@
 import React from "react";
-import { motion } from "framer-motion";
 import { TrendingUp, TrendingDown, Minus, ShieldCheck, Activity, CalendarClock, Gauge } from "lucide-react";
 import AnimatedCounter from "./AnimatedCounter";
-import Skeleton from "./Skeleton";
-import { staggerContainer, staggerItem } from "../utils/motionPresets";
+import { TelemetryStripSkeleton } from "./Skeleton";
 
 /**
  * Crisp inline SVG micro-sparkline for KPI telemetry cards.
@@ -196,18 +194,29 @@ export default function TelemetryStrip({
     },
   ];
 
+  if (!isLoaded) {
+    return (
+      <TelemetryStripSkeleton
+        labels={[
+          { label: isCurrentCalendarMonth ? "MTD Spend" : "Period Spend", hasSpark: true },
+          { label: "Daily Burn Rate", hasSpark: true },
+          { label: isCurrentCalendarMonth ? "Projected EOM" : "Final Period Total", hasSpark: false },
+          { label: isCurrentCalendarMonth ? "Safe-to-Spend / Day" : "Budget Headroom", hasSpark: false },
+          { label: "Health Index", hasSpark: false },
+        ]}
+      />
+    );
+  }
+
   return (
-    <motion.section
-      className="telemetry-strip"
+    <section
+      className="telemetry-strip content-reveal"
       aria-label="Key financial telemetry"
-      variants={staggerContainer}
-      initial="initial"
-      animate="animate"
     >
       {cards.map((card) => {
         const Icon = card.icon;
         return (
-          <motion.div key={card.key} variants={staggerItem} className="telemetry-card">
+          <div key={card.key} className="telemetry-card">
             <div className="telemetry-card-top">
               <span className="telemetry-label">
                 <Icon size={13} aria-hidden="true" />
@@ -216,33 +225,24 @@ export default function TelemetryStrip({
               {card.delta}
             </div>
 
-            {!isLoaded ? (
-              <div style={{ marginTop: "10px" }}>
-                <Skeleton style={{ width: "110px", height: "28px", marginBottom: "8px" }} />
-                <Skeleton style={{ width: "80px", height: "13px" }} />
+            <div className="telemetry-value-row">
+              <div className="telemetry-value font-mono-num">
+                {card.isUnset ? (
+                  <span style={{ color: "var(--text-muted)" }}>—</span>
+                ) : (
+                  <>
+                    {card.prefix && <span className="telemetry-prefix">{card.prefix}</span>}
+                    <AnimatedCounter value={card.value} fractionDigits={card.decimals} />
+                    {card.suffix && <span className="telemetry-suffix">{card.suffix}</span>}
+                  </>
+                )}
               </div>
-            ) : (
-              <>
-                <div className="telemetry-value-row">
-                  <div className="telemetry-value font-mono-num">
-                    {card.isUnset ? (
-                      <span style={{ color: "var(--text-muted)" }}>—</span>
-                    ) : (
-                      <>
-                        {card.prefix && <span className="telemetry-prefix">{card.prefix}</span>}
-                        <AnimatedCounter value={card.value} fractionDigits={card.decimals} />
-                        {card.suffix && <span className="telemetry-suffix">{card.suffix}</span>}
-                      </>
-                    )}
-                  </div>
-                  {card.sparkline && <MicroSparkline data={card.sparkline} color={card.sparkColor} />}
-                </div>
-                <div className="telemetry-sub">{card.sub}</div>
-              </>
-            )}
-          </motion.div>
+              {card.sparkline && <MicroSparkline data={card.sparkline} color={card.sparkColor} />}
+            </div>
+            <div className="telemetry-sub">{card.sub}</div>
+          </div>
         );
       })}
-    </motion.section>
+    </section>
   );
 }

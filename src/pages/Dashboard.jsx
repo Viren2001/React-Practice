@@ -2,8 +2,6 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   collapseDrawer,
-  fadeUp,
-  listRow,
   modalOverlay,
   modalContent,
 } from "../utils/motionPresets";
@@ -12,7 +10,7 @@ import { getCategoryIcon } from "../utils/categoryIcons";
 import { useNavigate } from "react-router-dom";
 import MonthSelector from "../components/MonthSelector";
 import EmptyState from "../components/EmptyState";
-import Skeleton from "../components/Skeleton";
+import { ExpenseListSkeleton } from "../components/Skeleton";
 import TelemetryStrip from "../components/TelemetryStrip";
 import CumulativeForecastChart from "../components/CumulativeForecastChart";
 import ExecutiveBriefCard from "../components/ExecutiveBriefCard";
@@ -100,7 +98,7 @@ function Dashboard({
   const prevPercentageRef = useRef(0);
 
   useEffect(() => {
-    if (!effectiveBudget) return;
+    if (!isExpensesLoaded || !effectiveBudget) return;
     const percentage = (periodTotal / effectiveBudget) * 100;
 
     if (percentage >= alertThreshold) {
@@ -114,7 +112,7 @@ function Dashboard({
       }
     }
     prevPercentageRef.current = percentage;
-  }, [periodTotal, effectiveBudget, alertThreshold]);
+  }, [periodTotal, effectiveBudget, alertThreshold, isExpensesLoaded]);
 
   useEffect(() => {
     if (!showBudgetModal) return;
@@ -264,7 +262,7 @@ function Dashboard({
       </AnimatePresence>
 
       {/* Main 65% / 35% Analytical Grid: Cumulative Forecast + AI Executive Brief */}
-      <motion.div className="dashboard-intel-grid" {...fadeUp}>
+      <div className="dashboard-intel-grid">
         <CumulativeForecastChart
           data={intel?.forecastSeries || []}
           isLoaded={isExpensesLoaded}
@@ -279,7 +277,7 @@ function Dashboard({
           isLoaded={isExpensesLoaded}
           onOpenReports={() => navigate("/reports")}
         />
-      </motion.div>
+      </div>
 
       {/* Full-Width Category Variance & Forecast Matrix */}
       <CategoryVarianceMatrix
@@ -300,7 +298,7 @@ function Dashboard({
       />
 
       {/* Recent Ledger Transactions */}
-      <motion.section className="card card-static" {...fadeUp}>
+      <section className="card card-static">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "18px", gap: "12px", flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <Wallet size={18} color="var(--primary)" aria-hidden="true" />
@@ -319,20 +317,7 @@ function Dashboard({
         </div>
 
         {!isExpensesLoaded ? (
-          <ul className="expense-list">
-            {[1, 2, 3].map((i) => (
-              <li key={i} className="expense-item">
-                <div style={{ display: "flex", alignItems: "center", gap: "14px", width: "100%" }}>
-                  <Skeleton style={{ width: "42px", height: "42px", flexShrink: 0 }} />
-                  <div style={{ flex: 1 }}>
-                    <Skeleton style={{ width: "35%", height: "15px", marginBottom: "6px" }} />
-                    <Skeleton style={{ width: "22%", height: "12px" }} />
-                  </div>
-                  <Skeleton style={{ width: "76px", height: "18px" }} />
-                </div>
-              </li>
-            ))}
-          </ul>
+          <ExpenseListSkeleton rows={5} />
         ) : filteredLedgerExpenses.length === 0 ? (
           <EmptyState
             type="dashboard"
@@ -345,16 +330,12 @@ function Dashboard({
             action={{ label: "Add transaction", onClick: () => navigate("/expenses") }}
           />
         ) : (
-          <ul className="expense-list">
+          <ul className="expense-list content-reveal">
             {filteredLedgerExpenses
               .slice(-6)
               .reverse()
-              .map((exp, idx) => (
-                <motion.li
-                  key={exp.id}
-                  className="expense-item"
-                  {...listRow(idx)}
-                >
+              .map((exp) => (
+                <li key={exp.id} className="expense-item">
                   <div className="expense-item-left">
                     <div className="expense-icon-box" aria-hidden="true">
                       {getCategoryIcon(exp.category)}
@@ -374,11 +355,11 @@ function Dashboard({
                   <div className="expense-item-amount font-mono-num">
                     -{currency}{Number(exp.amount).toFixed(2)}
                   </div>
-                </motion.li>
+                </li>
               ))}
           </ul>
         )}
-      </motion.section>
+      </section>
 
       {/* Budget Alert Dialog */}
       <AnimatePresence>

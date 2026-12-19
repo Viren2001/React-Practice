@@ -1,14 +1,12 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useBlocker } from "react-router-dom";
 import CustomDropdown from "../components/CustomDropdown";
 import PageHeader from "../components/PageHeader";
 import ConfirmDialog from "../components/ConfirmDialog";
-import Skeleton from "../components/Skeleton";
+import { SettingsGridSkeleton } from "../components/Skeleton";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { useToast } from "../contexts/ToastContext";
-import { db } from "../firebase";
-import { collection, query, where, addDoc, updateDoc, doc, onSnapshot } from "firebase/firestore";
 import {
   Sun,
   Moon,
@@ -25,10 +23,25 @@ import {
   Check,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { DURATION, EASE, staggerContainer, staggerItem } from "../utils/motionPresets";
+import { DURATION, EASE } from "../utils/motionPresets";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { exportToCSV } from "../utils/exportCSV";
 import { formatPeriodLabel } from "../utils/dateUtils";
+
+const normalizeCategoryBudgets = (budgets = {}) => {
+  const normalized = {};
+  Object.keys(budgets)
+    .sort()
+    .forEach((key) => {
+      const value = budgets[key];
+      if (value === "" || value === null || value === undefined) return;
+      const num = Number(value);
+      if (!isNaN(num)) normalized[key] = num;
+    });
+  return normalized;
+};
+
+const normalizeCategories = (cats = []) => [...cats].sort();
 
 function Settings({
   expenses = [],
@@ -36,93 +49,88 @@ function Settings({
   categories = [],
   addCategory,
   deleteCategory,
+  budget = 0,
+  categoryBudgets: propCategoryBudgets = {},
+  currency: propCurrency = "₹",
+  alertThreshold: propAlertThreshold = 80,
+  saveSettings,
   isSettingsLoaded = true,
   syncError = "",
   retrySync,
 }) {
-  const { currentUser } = useAuth();
+  const { currentUser, authHint } = useAuth();
   const { isDarkMode, toggleTheme, palette, setPalette, palettes } = useTheme();
   const toast = useToast();
+  const displayEmail = currentUser?.email || authHint?.email || "";
 
-  const [monthlyBudget, setMonthlyBudget] = useState(0);
-  const [categoryBudgets, setCategoryBudgets] = useState({});
-  const [alertThreshold, setAlertThreshold] = useState(80);
-  const [currency, setCurrency] = useState("₹");
-  const [settingsDocId, setSettingsDocId] = useState(null);
+  const [monthlyBudget, setMonthlyBudget] = useState(budget);
+  const [categoryBudgets, setCategoryBudgets] = useState(propCategoryBudgets);
+  const [alertThreshold, setAlertThreshold] = useState(propAlertThreshold);
+  const [currency, setCurrency] = useState(propCurrency);
   const [newCatName, setNewCatName] = useState("");
   const [catError, setCatError] = useState("");
   const [budgetError, setBudgetError] = useState("");
-  const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [categoryToDelete, setCategoryToDelete] = useState(null);
 
-  const initialValues = useRef({});
-  const [isLoaded, setIsLoaded] = useState(false);
+  const initialValues = useRef(
+    isSettingsLoaded
+      ? {
+          monthlyBudget: Number(budget || 0),
+          categoryBudgets: normalizeCategoryBudgets(propCategoryBudgets),
+          alertThreshold: Number(propAlertThreshold || 80),
+          currency: propCurrency || "₹",
+          categories: normalizeCategories(categories),
+        }
+      : null
+  );
+  const hasHydratedRef = useRef(isSettingsLoaded);
 
-  const normalizeCategoryBudgets = (budgets = {}) => {
-    const normalized = {};
-    Object.keys(budgets)
-      .sort()
-      .forEach((key) => {
-        const value = budgets[key];
-        if (value === "" || value === null || value === undefined) return;
-        const num = Number(value);
-        if (!isNaN(num)) normalized[key] = num;
-      });
-    return normalized;
-  };
+  const isDirty = useMemo(() => {
+    if (!isSettingsLoaded || !initialValues.current) return false;
+    const currentValues = {
+      monthlyBudget: Number(monthlyBudget),
+      categoryBudgets: normalizeCategoryBudgets(categoryBudgets),
+      alertThreshold: Number(alertThreshold),
+      currency,
+      categories: normalizeCategories(categories),
+    };
+    return JSON.stringify(currentValues) !== JSON.stringify(initialValues.current);
+  }, [monthlyBudget, categoryBudgets, alertThreshold, currency, categories, isSettingsLoaded]);
 
-  const normalizeCategories = (cats = []) => [...cats].sort();
+  useEffect(() => {
+    if (!isSettingsLoaded) return;
+
+    const remoteSnapshot = {
+      monthlyBudget: Number(budget || 0),
+      categoryBudgets: normalizeCategoryBudgets(propCategoryBudgets),
+      alertThreshold: Number(propAlertThreshold || 80),
+      currency: propCurrency || "₹",
+      categories: normalizeCategories(categories),
+    };
+
+    if (!hasHydratedRef.current) {
+      hasHydratedRef.current = true;
+      initialValues.current = remoteSnapshot;
+      setMonthlyBudget(remoteSnapshot.monthlyBudget);
+      setCategoryBudgets(propCategoryBudgets || {});
+      setAlertThreshold(remoteSnapshot.alertThreshold);
+      setCurrency(remoteSnapshot.currency);
+      return;
+    }
+
+    if (!isDirty) {
+      initialValues.current = remoteSnapshot;
+      setMonthlyBudget(remoteSnapshot.monthlyBudget);
+      setCategoryBudgets(propCategoryBudgets || {});
+      setAlertThreshold(remoteSnapshot.alertThreshold);
+      setCurrency(remoteSnapshot.currency);
+    }
+  }, [isSettingsLoaded, budget, propCategoryBudgets, propAlertThreshold, propCurrency, categories, isDirty]);
 
   const blocker = useBlocker(({ nextLocation }) => {
     return isDirty && !nextLocation.pathname.includes("settings");
   });
-
-  useEffect(() => {
-    if (!currentUser) return;
-
-    const q = query(collection(db, "settings"), where("userId", "==", currentUser.uid));
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      if (!snapshot.empty) {
-        const data = snapshot.docs[0].data();
-        setSettingsDocId(snapshot.docs[0].id);
-
-        const budgetValue = Number(data.monthlyBudget || 0);
-        const catBudgetsValue = data.categoryBudgets || {};
-        const thresholdValue = Number(data.alertThreshold || 80);
-        const currencyValue = data.currency || "₹";
-        const categoriesValue = data.categories || categories;
-
-        setMonthlyBudget(budgetValue);
-        setCategoryBudgets(catBudgetsValue);
-        setAlertThreshold(thresholdValue);
-        setCurrency(currencyValue);
-
-        if (!isLoaded) {
-          initialValues.current = {
-            monthlyBudget: budgetValue,
-            categoryBudgets: normalizeCategoryBudgets(catBudgetsValue),
-            alertThreshold: thresholdValue,
-            currency: currencyValue,
-            categories: normalizeCategories(categoriesValue),
-          };
-          setIsLoaded(true);
-        }
-      } else if (!isLoaded) {
-        initialValues.current = {
-          monthlyBudget: 0,
-          categoryBudgets: {},
-          alertThreshold: 80,
-          currency: "₹",
-          categories: normalizeCategories(categories),
-        };
-        setIsLoaded(true);
-      }
-    });
-
-    return unsubscribe;
-  }, [currentUser, categories, isLoaded]);
 
   useEffect(() => {
     const handleBeforeUnload = (e) => {
@@ -135,25 +143,8 @@ function Settings({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isDirty]);
 
-  useEffect(() => {
-    if (!isLoaded || !initialValues.current.currency) return;
-
-    const currentValues = {
-      monthlyBudget: Number(monthlyBudget),
-      categoryBudgets: normalizeCategoryBudgets(categoryBudgets),
-      alertThreshold: Number(alertThreshold),
-      currency,
-      categories: normalizeCategories(categories),
-    };
-
-    const isDifferent = JSON.stringify(currentValues) !== JSON.stringify(initialValues.current);
-    if (isDifferent !== isDirty) {
-      setIsDirty(isDifferent);
-    }
-  }, [monthlyBudget, categoryBudgets, alertThreshold, currency, categories, isLoaded, isDirty]);
-
   const handleSave = async () => {
-    if (!currentUser) return;
+    if (!currentUser || !saveSettings) return;
     if (Number(monthlyBudget) < 0 || isNaN(Number(monthlyBudget))) {
       setBudgetError("Monthly budget cannot be negative.");
       return;
@@ -162,32 +153,27 @@ function Settings({
     setIsSaving(true);
 
     try {
-      const settingsData = {
-        userId: currentUser.uid,
+      const normalizedBudgets = normalizeCategoryBudgets(categoryBudgets);
+      const ok = await saveSettings({
         monthlyBudget: Number(monthlyBudget),
-        categoryBudgets: normalizeCategoryBudgets(categoryBudgets),
+        categoryBudgets: normalizedBudgets,
         alertThreshold: Number(alertThreshold),
         currency,
         categories,
-        updatedAt: Date.now(),
-      };
+      });
 
-      if (settingsDocId) {
-        await updateDoc(doc(db, "settings", settingsDocId), settingsData);
+      if (ok) {
+        initialValues.current = {
+          monthlyBudget: Number(monthlyBudget),
+          categoryBudgets: normalizedBudgets,
+          alertThreshold: Number(alertThreshold),
+          currency,
+          categories: normalizeCategories(categories),
+        };
+        toast?.success("Preferences saved");
       } else {
-        settingsData.createdAt = Date.now();
-        await addDoc(collection(db, "settings"), settingsData);
+        toast?.error("Failed to save preferences. Please retry.");
       }
-
-      initialValues.current = {
-        monthlyBudget: Number(monthlyBudget),
-        categoryBudgets: normalizeCategoryBudgets(categoryBudgets),
-        alertThreshold: Number(alertThreshold),
-        currency,
-        categories: normalizeCategories(categories),
-      };
-      setIsDirty(false);
-      toast?.success("Preferences saved");
     } catch {
       toast?.error("Failed to save preferences. Please retry.");
     } finally {
@@ -213,6 +199,12 @@ function Settings({
     const ok = await addCategory(trimmed);
     if (ok !== false) {
       setNewCatName("");
+      if (initialValues.current) {
+        initialValues.current = {
+          ...initialValues.current,
+          categories: normalizeCategories([...categories, trimmed]),
+        };
+      }
       toast?.success(`Added category "${trimmed}"`);
     }
   };
@@ -235,15 +227,8 @@ function Settings({
     toast?.success("Full CSV archive exported");
   };
 
-  const ready = isSettingsLoaded && isLoaded;
-
   return (
-    <motion.div
-      className="page-container"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-    >
+    <div className="page-container">
       <PageHeader
         eyebrow="Settings"
         title="Preferences & budgets"
@@ -293,23 +278,12 @@ function Settings({
         </div>
       )}
 
-      {!ready ? (
-        <div className="settings-grid">
-          <Skeleton style={{ height: "130px" }} />
-          <Skeleton style={{ height: "180px" }} />
-          <Skeleton style={{ height: "420px" }} />
-          <Skeleton style={{ height: "170px" }} />
-          <Skeleton style={{ height: "140px" }} />
-        </div>
+      {!isSettingsLoaded ? (
+        <SettingsGridSkeleton />
       ) : (
-        <motion.div
-          className="settings-grid"
-          variants={staggerContainer}
-          initial="initial"
-          animate="animate"
-        >
+        <div className="settings-grid content-reveal">
           {/* Profile Card */}
-          <motion.div variants={staggerItem} className="card card-static">
+          <div className="card card-static">
             <div className="settings-card-header">
               <User size={18} aria-hidden="true" />
               <h3>Account</h3>
@@ -317,18 +291,18 @@ function Settings({
             <div className="settings-card-body">
               <div className="settings-profile-info">
                 <div className="settings-avatar" aria-hidden="true">
-                  {currentUser?.email?.charAt(0).toUpperCase()}
+                  {displayEmail.charAt(0).toUpperCase()}
                 </div>
                 <div>
-                  <div className="settings-email">{currentUser?.email}</div>
+                  <div className="settings-email">{displayEmail}</div>
                   <div className="settings-label">Synced Firebase profile</div>
                 </div>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Appearance & Currency */}
-          <motion.div variants={staggerItem} className="card card-static" style={{ zIndex: 50 }}>
+          <div className="card card-static" style={{ zIndex: 50 }}>
             <div className="settings-card-header">
               <Palette size={18} aria-hidden="true" />
               <h3>Appearance &amp; currency</h3>
@@ -412,10 +386,10 @@ function Settings({
                 </div>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Budget Allocation */}
-          <motion.div variants={staggerItem} className="card card-static">
+          <div className="card card-static">
             <div className="settings-card-header">
               <DollarSign size={18} aria-hidden="true" />
               <h3>Budget allocation</h3>
@@ -547,10 +521,10 @@ function Settings({
                 </button>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Alerts */}
-          <motion.div variants={staggerItem} className="card card-static">
+          <div className="card card-static">
             <div className="settings-card-header">
               <Bell size={18} aria-hidden="true" />
               <h3>Budget alerts</h3>
@@ -601,10 +575,10 @@ function Settings({
                 <span>Cap (100%)</span>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Export */}
-          <motion.div variants={staggerItem} className="card card-static">
+          <div className="card card-static">
             <div className="settings-card-header">
               <Download size={18} aria-hidden="true" />
               <h3>Data export</h3>
@@ -621,8 +595,8 @@ function Settings({
                 </button>
               </div>
             </div>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       )}
 
       <ConfirmDialog
@@ -634,7 +608,15 @@ function Settings({
           const cat = categoryToDelete;
           setCategoryToDelete(null);
           const ok = await deleteCategory(cat);
-          if (ok !== false) toast?.success(`Deleted category "${cat}"`);
+          if (ok !== false) {
+            if (initialValues.current) {
+              initialValues.current = {
+                ...initialValues.current,
+                categories: normalizeCategories(categories.filter((c) => c !== cat)),
+              };
+            }
+            toast?.success(`Deleted category "${cat}"`);
+          }
         }}
         onCancel={() => setCategoryToDelete(null)}
       />
@@ -649,7 +631,7 @@ function Settings({
         onConfirm={() => blocker.proceed?.()}
         onCancel={() => blocker.reset?.()}
       />
-    </motion.div>
+    </div>
   );
 }
 

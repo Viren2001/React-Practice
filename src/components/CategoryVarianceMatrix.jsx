@@ -3,8 +3,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Layers, X } from "lucide-react";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { MicroSparkline } from "./TelemetryStrip";
-import Skeleton from "./Skeleton";
-import { DURATION, EASE, fadeUp, listRow } from "../utils/motionPresets";
+import { CategoryVarianceSkeleton } from "./Skeleton";
+import { DURATION, EASE } from "../utils/motionPresets";
 
 export default function CategoryVarianceMatrix({
   rows = [],
@@ -14,10 +14,9 @@ export default function CategoryVarianceMatrix({
   onSelectCategory,
 }) {
   return (
-    <motion.section
+    <section
       className="card card-static variance-matrix-card"
       aria-label="Category Variance and Forecast Matrix"
-      {...fadeUp}
     >
       <div className="variance-matrix-header">
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -52,17 +51,13 @@ export default function CategoryVarianceMatrix({
       </div>
 
       {!isLoaded ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} style={{ width: "100%", height: "44px" }} />
-          ))}
-        </div>
+        <CategoryVarianceSkeleton rows={4} />
       ) : rows.length === 0 ? (
         <div style={{ padding: "24px 0", textAlign: "center", color: "var(--text-muted)", fontSize: "13.5px" }}>
           No category activity recorded for this period.
         </div>
       ) : (
-        <div className="variance-table-wrap">
+        <div className="variance-table-wrap content-reveal">
           <table className="variance-table">
             <thead>
               <tr>
@@ -76,16 +71,15 @@ export default function CategoryVarianceMatrix({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, idx) => {
+              {rows.map((row) => {
                 const isSelected = selectedCategory === row.category;
                 const baseline = row.budgetCap > 0 ? row.budgetCap : row.priorAvg;
                 const ratio = baseline > 0 ? Math.min(row.mtdSpend / baseline, 1) : 0;
 
                 return (
-                  <motion.tr
+                  <tr
                     key={row.category}
                     className={isSelected ? "variance-row-selected" : "variance-row"}
-                    {...listRow(idx)}
                     onClick={() => onSelectCategory(isSelected ? null : row.category)}
                     tabIndex={0}
                     onKeyDown={(e) => {
@@ -187,13 +181,13 @@ export default function CategoryVarianceMatrix({
                         {row.status === "over" ? "Over" : row.status === "watch" ? "Watch" : "On Track"}
                       </span>
                     </td>
-                  </motion.tr>
+                  </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
       )}
-    </motion.section>
+    </section>
   );
 }

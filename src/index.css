@@ -492,6 +492,13 @@ html {
   text-rendering: optimizeLegibility;
 }
 
+html.no-theme-transition,
+html.no-theme-transition *,
+html.no-theme-transition *::before,
+html.no-theme-transition *::after {
+  transition: none !important;
+}
+
 body {
   font-family: var(--font-main);
   font-size: var(--text-base);
@@ -739,11 +746,13 @@ textarea::placeholder {
   color: var(--danger);
 }
 
-/* Skeleton Shimmer (transform-based for 60fps) */
+/* Skeleton Shimmer (transform-based for 60fps, zero CLS) */
 .skeleton-shimmer {
   position: relative;
   overflow: hidden;
+  display: block;
   background-color: var(--bg-subtle);
+  border-radius: var(--radius-md);
 }
 
 .skeleton-shimmer::after {
@@ -751,16 +760,211 @@ textarea::placeholder {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg,
-      transparent,
-      rgba(var(--bg-card-rgb), 0.55),
-      transparent);
-  animation: shimmerSlide 1.4s infinite var(--ease-in-out);
+  will-change: transform;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(var(--bg-card-rgb), 0.62) 50%,
+    transparent 100%
+  );
+  animation: shimmerSlide 1.45s infinite var(--ease-in-out);
+}
+
+.dark .skeleton-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.07) 50%,
+    transparent 100%
+  );
 }
 
 @keyframes shimmerSlide {
   100% {
     transform: translateX(100%);
+  }
+}
+
+.skeleton-text-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.skeleton-image-wrap {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-subtle);
+}
+
+.skeleton-image-el {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: opacity var(--duration-normal) var(--ease-out-expo);
+}
+
+/* Smooth non-blinking reveal when loaded content replaces skeletons */
+.content-reveal {
+  animation: contentReveal 220ms var(--ease-out-expo) both;
+}
+
+@keyframes contentReveal {
+  from {
+    opacity: 0.72;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Chart & Section Skeleton Layouts */
+.chart-skeleton-shell {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 4px 4px;
+}
+
+.chart-skeleton-plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.chart-skeleton-yaxis {
+  width: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 4px 0 18px;
+  flex-shrink: 0;
+}
+
+.chart-skeleton-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-bottom: 18px;
+}
+
+.chart-skeleton-gridline {
+  width: 100%;
+  height: 1px;
+  background: var(--border);
+  opacity: 0.6;
+}
+
+.chart-skeleton-wave {
+  position: absolute;
+  inset: 14px 0 18px 0;
+  border-radius: var(--radius-md);
+  opacity: 0.85;
+  clip-path: polygon(
+    0% 82%,
+    14% 72%,
+    28% 60%,
+    42% 64%,
+    58% 42%,
+    74% 34%,
+    88% 22%,
+    100% 16%,
+    100% 100%,
+    0% 100%
+  );
+}
+
+.chart-skeleton-xaxis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 56px;
+}
+
+.donut-skeleton-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.donut-skeleton-ring {
+  position: relative;
+  width: 192px;
+  height: 192px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.donut-skeleton-cutout {
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  position: relative;
+  z-index: 1;
+}
+
+.donut-skeleton-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 14px;
+}
+
+.radar-skeleton-wrap {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.radar-skeleton-rings {
+  position: relative;
+  width: 210px;
+  height: 210px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.radar-skeleton-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px dashed var(--border-strong);
+}
+
+@media (max-width: 680px) {
+  .chart-skeleton-yaxis {
+    width: 34px;
+  }
+
+  .chart-skeleton-xaxis {
+    padding-left: 46px;
+  }
+
+  .donut-skeleton-ring {
+    width: 164px;
+    height: 164px;
+  }
+
+  .donut-skeleton-cutout {
+    width: 104px;
+    height: 104px;
   }
 }
 

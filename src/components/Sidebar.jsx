@@ -18,8 +18,9 @@ import {
 } from "lucide-react";
 
 function Sidebar() {
-  const { logout, currentUser } = useAuth();
+  const { logout, currentUser, authHint } = useAuth();
   const { isDarkMode, toggleTheme } = useTheme();
+  const displayEmail = currentUser?.email || authHint?.email || "";
   const navigate = useNavigate();
   const location = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -157,13 +158,13 @@ function Sidebar() {
             </button>
           </div>
 
-          {currentUser && (
+          {displayEmail && (
             <div className="user-info">
               <div className="user-avatar-chip" aria-hidden="true">
-                {currentUser.email?.charAt(0).toUpperCase()}
+                {displayEmail.charAt(0).toUpperCase()}
               </div>
-              <div className="user-email" title={currentUser.email}>
-                {currentUser.email}
+              <div className="user-email" title={displayEmail}>
+                {displayEmail}
               </div>
             </div>
           )}
@@ -292,16 +293,16 @@ function Sidebar() {
               </div>
 
               <div className="burger-drawer-footer">
-                {currentUser && (
+                {displayEmail && (
                   <div className="burger-user-card">
                     <div className="burger-user-avatar" aria-hidden="true">
-                      {currentUser.email?.charAt(0).toUpperCase()}
+                      {displayEmail.charAt(0).toUpperCase()}
                     </div>
                     <div style={{ overflow: "hidden", flex: 1 }}>
                       <div className="sidebar-footer-label" style={{ fontSize: "10px" }}>
                         Signed in
                       </div>
-                      <div className="burger-user-email">{currentUser.email}</div>
+                      <div className="burger-user-email">{displayEmail}</div>
                     </div>
                   </div>
                 )}
@@ -316,7 +317,7 @@ function Sidebar() {
                     <span>{isDarkMode ? "Light" : "Dark"}</span>
                   </button>
 
-                  {currentUser && (
+                  {displayEmail && (
                     <button
                       type="button"
                       onClick={handleLogout}
