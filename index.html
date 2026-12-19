@@ -6,6 +6,30 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ExoVault — Personal Expense Ledger &amp; Budget Planner</title>
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+          root.classList.add("no-theme-transition");
+          var theme = localStorage.getItem("theme");
+          if (theme === "dark") {
+            root.classList.add("dark");
+            root.style.colorScheme = "dark";
+          } else {
+            root.classList.remove("dark");
+            root.style.colorScheme = "light";
+          }
+          var palette = localStorage.getItem("palette");
+          var valid = { ledger: 1, swiss: 1, fintech: 1, obsidian: 1 };
+          root.dataset.palette = valid[palette] ? palette : "ledger";
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              root.classList.remove("no-theme-transition");
+            });
+          });
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

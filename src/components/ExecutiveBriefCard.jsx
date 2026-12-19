@@ -1,8 +1,6 @@
 import React from "react";
-import { motion } from "framer-motion";
 import { Sparkles, AlertCircle, CheckCircle2, Eye } from "lucide-react";
-import Skeleton from "./Skeleton";
-import { staggerContainer, staggerItem } from "../utils/motionPresets";
+import { ExecutiveBriefSkeleton } from "./Skeleton";
 
 const SEVERITY_META = {
   action: { label: "Action", icon: AlertCircle, className: "brief-pill-action" },
@@ -31,27 +29,18 @@ export default function ExecutiveBriefCard({ brief = [], isLoaded = true, onOpen
       </div>
 
       {!isLoaded ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "12px" }}>
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} style={{ width: "100%", height: "72px" }} />
-          ))}
-        </div>
+        <ExecutiveBriefSkeleton items={3} />
       ) : brief.length === 0 ? (
         <div className="executive-brief-empty">
           Log at least a few transactions in this period to unlock automated variance, drift, and anomaly signals.
         </div>
       ) : (
-        <motion.ol
-          className="executive-brief-list"
-          variants={staggerContainer}
-          initial="initial"
-          animate="animate"
-        >
+        <ol className="executive-brief-list content-reveal">
           {brief.map((item, idx) => {
             const meta = SEVERITY_META[item.severity] || SEVERITY_META.healthy;
             const Icon = meta.icon;
             return (
-              <motion.li key={item.id} className="executive-brief-item" variants={staggerItem}>
+              <li key={item.id} className="executive-brief-item">
                 <div className="executive-brief-item-top">
                   <span className="executive-brief-index font-mono-num">0{idx + 1}</span>
                   <span className="executive-brief-item-title">{item.title}</span>
@@ -65,10 +54,10 @@ export default function ExecutiveBriefCard({ brief = [], isLoaded = true, onOpen
                   <span className="brief-confidence">{item.confidence}</span>
                   <span className="brief-impact">{item.impact}</span>
                 </div>
-              </motion.li>
+              </li>
             );
           })}
-        </motion.ol>
+        </ol>
       )}
     </section>
   );

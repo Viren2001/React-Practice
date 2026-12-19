@@ -11,7 +11,7 @@ import {
   TrendingUp,
   Layers,
 } from "lucide-react";
-import Skeleton from "./Skeleton";
+import { MoneyAnalyzerSkeleton } from "./Skeleton";
 import EmptyState from "./EmptyState";
 
 export default function MoneyAnalyzer({
@@ -174,15 +174,9 @@ export default function MoneyAnalyzer({
       </div>
 
       {!isExpensesLoaded ? (
-        <div className="money-analyzer-score-grid">
-          <Skeleton style={{ height: "210px", borderRadius: "var(--radius-md)" }} />
-          <div className="money-analyzer-score-cards">
-            <Skeleton style={{ height: "110px" }} />
-            <Skeleton style={{ height: "110px" }} />
-            <Skeleton style={{ height: "110px" }} />
-          </div>
-        </div>
+        <MoneyAnalyzerSkeleton />
       ) : (
+        <div className="content-reveal">
         <AnimatePresence mode="wait">
           {activeTab === "score" && (
             <motion.div
@@ -546,6 +540,7 @@ export default function MoneyAnalyzer({
             </motion.div>
           )}
         </AnimatePresence>
+        </div>
       )}
     </section>
   );

@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from "react";
-import { motion } from "framer-motion";
 import MonthSelector from "../components/MonthSelector";
 import PageHeader from "../components/PageHeader";
 import MoneyAnalyzer from "../components/MoneyAnalyzer";
 import EmptyState from "../components/EmptyState";
-import Skeleton from "../components/Skeleton";
+import Skeleton, {
+  ForecastChartSkeleton,
+  DonutChartSkeleton,
+  RadarChartSkeleton,
+} from "../components/Skeleton";
 import { isDateInPeriod } from "../utils/dateUtils";
-import { DURATION, EASE, staggerContainer, staggerItem, fadeUp } from "../utils/motionPresets";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import {
   PieChart,
@@ -154,47 +156,52 @@ function Reports({
       )}
 
       {/* Summary Row */}
-      <motion.div
-        className="stats-grid"
-        variants={staggerContainer}
-        initial="initial"
-        animate="animate"
-      >
-        <motion.div variants={staggerItem} className="card card-static" style={{ zIndex: 50 }}>
+      <div className="stats-grid">
+        <div className="card card-static" style={{ zIndex: 50 }}>
           <MonthSelector
             label="Analysis period"
             value={month}
             onChange={(val) => setMonth(val)}
             options={[{ label: "Full History", value: "All" }]}
           />
-        </motion.div>
+        </div>
 
-        <motion.div variants={staggerItem} className="card card-static" style={{ borderLeft: "4px solid var(--primary)" }}>
+        <div className="card card-static" style={{ borderLeft: "4px solid var(--primary)" }}>
           <h3 className="card-label">Period volume</h3>
           {!isExpensesLoaded ? (
-            <Skeleton style={{ width: "60%", height: "34px", marginBottom: "8px" }} />
+            <>
+              <Skeleton variant="text" width="60%" height={34} style={{ marginBottom: "8px" }} />
+              <Skeleton variant="text" width="48%" height={14} style={{ marginTop: "6px" }} />
+            </>
           ) : (
-            <p className="stats-value primary">
-              {currency}
-              {periodTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </p>
+            <div className="content-reveal">
+              <p className="stats-value primary">
+                {currency}
+                {periodTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </p>
+              <p className="card-subtext">Across {periodExpenses.length} transactions</p>
+            </div>
           )}
-          <p className="card-subtext">Across {periodExpenses.length} transactions</p>
-        </motion.div>
+        </div>
 
-        <motion.div variants={staggerItem} className="card card-static" style={{ borderLeft: "4px solid var(--accent)" }}>
+        <div className="card card-static" style={{ borderLeft: "4px solid var(--accent)" }}>
           <h3 className="card-label">Lifetime total</h3>
           {!isExpensesLoaded ? (
-            <Skeleton style={{ width: "60%", height: "34px", marginBottom: "8px" }} />
+            <>
+              <Skeleton variant="text" width="60%" height={34} style={{ marginBottom: "8px" }} />
+              <Skeleton variant="text" width="52%" height={14} style={{ marginTop: "6px" }} />
+            </>
           ) : (
-            <p className="stats-value">
-              {currency}
-              {total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </p>
+            <div className="content-reveal">
+              <p className="stats-value">
+                {currency}
+                {total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </p>
+              <p className="card-subtext">All recorded entries ({expenses.length})</p>
+            </div>
           )}
-          <p className="card-subtext">All recorded entries ({expenses.length})</p>
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
 
       {/* Money Analyzer */}
       <MoneyAnalyzer
@@ -206,23 +213,12 @@ function Reports({
       />
 
       {/* Trend Chart */}
-      <motion.div className="card chart-main-card card-static" {...fadeUp}>
+      <div className="card chart-main-card card-static">
         <h3 className="card-title">Daily spending trend</h3>
         {!isExpensesLoaded ? (
-          <div style={{ height: "320px", display: "flex", alignItems: "flex-end", gap: "12px" }}>
-            {[35, 65, 50, 85, 40, 75, 55, 60].map((h, i) => (
-              <Skeleton key={i} style={{ flex: 1, height: `${h}%` }} />
-            ))}
-          </div>
+          <ForecastChartSkeleton style={{ height: "320px" }} />
         ) : timeData.length > 0 ? (
-          <motion.div
-            key={`trend-${month}`}
-            className="chart-container"
-            style={{ height: "320px" }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: DURATION.normal, ease: EASE.out }}
-          >
+          <div className="chart-container content-reveal" style={{ height: "320px" }}>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={timeData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
                 <defs>
@@ -266,7 +262,7 @@ function Reports({
                 />
               </AreaChart>
             </ResponsiveContainer>
-          </motion.div>
+          </div>
         ) : (
           <EmptyState
             type="reports"
@@ -275,15 +271,13 @@ function Reports({
             hideAction
           />
         )}
-      </motion.div>
+      </div>
 
       <div className="charts-grid">
-        <motion.div className="card card-static" {...fadeUp}>
+        <div className="card card-static">
           <h3 className="card-title">Category breakdown</h3>
           {!isExpensesLoaded ? (
-            <div style={{ height: "280px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Skeleton variant="circle" style={{ width: "180px", height: "180px" }} />
-            </div>
+            <DonutChartSkeleton />
           ) : pieData.length === 0 ? (
             <EmptyState
               type="reports"
@@ -292,14 +286,7 @@ function Reports({
               hideAction
             />
           ) : (
-            <motion.div
-              key={`pie-${month}`}
-              className="chart-container"
-              style={{ height: "300px" }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: DURATION.normal, ease: EASE.out }}
-            >
+            <div className="chart-container content-reveal" style={{ height: "300px" }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -336,16 +323,14 @@ function Reports({
                   <Legend iconType="circle" />
                 </PieChart>
               </ResponsiveContainer>
-            </motion.div>
+            </div>
           )}
-        </motion.div>
+        </div>
 
-        <motion.div className="card card-static" {...fadeUp}>
+        <div className="card card-static">
           <h3 className="card-title">Weekday spending pattern</h3>
           {!isExpensesLoaded ? (
-            <div style={{ height: "280px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Skeleton variant="circle" style={{ width: "180px", height: "180px" }} />
-            </div>
+            <RadarChartSkeleton />
           ) : radarData.every((d) => d.amount === 0) ? (
             <EmptyState
               type="reports"
@@ -354,14 +339,7 @@ function Reports({
               hideAction
             />
           ) : (
-            <motion.div
-              key={`radar-${month}`}
-              className="chart-container"
-              style={{ height: "300px" }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: DURATION.normal, ease: EASE.out }}
-            >
+            <div className="chart-container content-reveal" style={{ height: "300px" }}>
               <ResponsiveContainer width="100%" height="100%">
                 <RadarChart cx="50%" cy="50%" outerRadius="70%" data={radarData}>
                   <PolarGrid stroke="var(--border)" />
@@ -395,9 +373,9 @@ function Reports({
                   />
                 </RadarChart>
               </ResponsiveContainer>
-            </motion.div>
+            </div>
           )}
-        </motion.div>
+        </div>
       </div>
     </div>
   );

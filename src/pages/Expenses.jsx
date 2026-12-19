@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { DURATION, EASE, collapseDrawer, listRow } from "../utils/motionPresets";
+import { DURATION, EASE, collapseDrawer } from "../utils/motionPresets";
 import PageHeader from "../components/PageHeader";
 import ExpenseForm from "../components/ExpenseForm";
 import EditExpenseModal from "../components/EditExpenseModal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import EmptyState from "../components/EmptyState";
-import Skeleton from "../components/Skeleton";
+import Skeleton, { ExpenseListSkeleton } from "../components/Skeleton";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { useToast } from "../contexts/ToastContext";
 import MonthSelector from "../components/MonthSelector";
@@ -198,12 +198,7 @@ function Expenses({
   };
 
   return (
-    <motion.div
-      className="page-container"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-    >
+    <div className="page-container">
       <PageHeader
         eyebrow="Ledger"
         title="Transactions"
@@ -476,20 +471,30 @@ function Expenses({
       <div className="ledger-summary-row">
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <Layers size={18} color="var(--primary)" aria-hidden="true" />
-          <span className="card-label" style={{ margin: 0 }}>
-            Showing{" "}
-            <span className="font-mono-num" style={{ color: "var(--text-main)" }}>
-              {sortedExpenses.length}
-            </span>{" "}
-            {sortedExpenses.length === 1 ? "entry" : "entries"}
-          </span>
+          {!isExpensesLoaded ? (
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <Skeleton variant="text" width={118} height={14} />
+            </div>
+          ) : (
+            <span className="card-label" style={{ margin: 0 }}>
+              Showing{" "}
+              <span className="font-mono-num" style={{ color: "var(--text-main)" }}>
+                {sortedExpenses.length}
+              </span>{" "}
+              {sortedExpenses.length === 1 ? "entry" : "entries"}
+            </span>
+          )}
         </div>
-        <div className="font-mono-num" style={{ fontSize: "22px", fontWeight: 700, color: "var(--primary)", display: "flex", alignItems: "baseline", gap: "8px" }}>
+        <div className="font-mono-num" style={{ fontSize: "22px", fontWeight: 700, color: "var(--primary)", display: "flex", alignItems: "center", gap: "8px" }}>
           <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-main)", fontWeight: 700 }}>TOTAL</span>
-          <span>
-            {currency}
-            {monthlyTotalForFiltered.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-          </span>
+          {!isExpensesLoaded ? (
+            <Skeleton variant="text" width={96} height={24} />
+          ) : (
+            <span>
+              {currency}
+              {monthlyTotalForFiltered.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </span>
+          )}
         </div>
       </div>
 
@@ -500,7 +505,7 @@ function Expenses({
             <Activity size={17} color="var(--primary)" aria-hidden="true" />
             <h3 className="card-label" style={{ margin: 0 }}>Entries</h3>
           </div>
-          {sortedExpenses.length > 0 && (
+          {isExpensesLoaded && sortedExpenses.length > 0 && (
             <button
               type="button"
               className="btn-ghost"
@@ -513,20 +518,7 @@ function Expenses({
         </div>
 
         {!isExpensesLoaded ? (
-          <ul className="expense-list">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <li key={i} className="expense-item">
-                <div style={{ display: "flex", alignItems: "center", gap: "14px", width: "100%" }}>
-                  <Skeleton style={{ width: "42px", height: "42px", flexShrink: 0 }} />
-                  <div style={{ flex: 1 }}>
-                    <Skeleton style={{ width: "32%", height: "15px", marginBottom: "6px" }} />
-                    <Skeleton style={{ width: "22%", height: "12px" }} />
-                  </div>
-                  <Skeleton style={{ width: "78px", height: "18px" }} />
-                </div>
-              </li>
-            ))}
-          </ul>
+          <ExpenseListSkeleton rows={6} showCheckbox showActions />
         ) : sortedExpenses.length === 0 ? (
           <EmptyState
             type="search"
@@ -544,14 +536,13 @@ function Expenses({
           />
         ) : (
           <>
-            <ul className="expense-list" style={{ marginBottom: selectedIds.length > 0 ? "72px" : 0 }}>
-              {sortedExpenses.map((exp, idx) => {
+            <ul className="expense-list content-reveal" style={{ marginBottom: selectedIds.length > 0 ? "72px" : 0 }}>
+              {sortedExpenses.map((exp) => {
                 const isSelected = selectedIds.includes(exp.id);
                 return (
-                  <motion.li
+                  <li
                     key={exp.id}
                     className={`expense-item ${isSelected ? "selected" : ""}`}
-                    {...listRow(idx)}
                   >
                     <div className="expense-item-left">
                       <button
@@ -621,7 +612,7 @@ function Expenses({
                         </button>
                       </div>
                     </div>
-                  </motion.li>
+                  </li>
                 );
               })}
             </ul>
@@ -720,7 +711,7 @@ function Expenses({
         }}
         onCancel={() => setConfirmMode(null)}
       />
-    </motion.div>
+    </div>
   );
 }
 
