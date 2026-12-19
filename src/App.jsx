@@ -1,5 +1,7 @@
 import { createBrowserRouter, RouterProvider, Outlet, useOutletContext, useLocation } from "react-router-dom";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { motion } from "framer-motion";
+import ExoVaultLoader from "./components/ExoVaultLoader";
 import Sidebar from "./components/Sidebar";
 import AIAssistant from "./components/AIAssistant";
 import RouteSeo from "./components/RouteSeo";
@@ -593,20 +595,52 @@ function AppLayout() {
   const isAuthPage = location.pathname === "/login" || location.pathname === "/signup";
   const showAppShell = !isAuthPage && Boolean(currentUser || (authLoading && authHint));
 
+  const [hasCompletedInitialLoad, setHasCompletedInitialLoad] = useState(false);
+
+  const isInitialDataReady = useMemo(() => {
+    if (authLoading) return false;
+    if (!currentUser) return true;
+    return Boolean((isExpensesLoaded && isSettingsLoaded) || syncError);
+  }, [authLoading, currentUser, isExpensesLoaded, isSettingsLoaded, syncError]);
+
   return (
-    <div className={showAppShell ? "app-container" : ""}>
-      <RouteSeo />
-      {showAppShell && <Sidebar />}
-      {showAppShell && currentUser && (
-        <AIAssistant expenses={expenses} addExpense={addExpense} currency={currency} />
+    <>
+      {!hasCompletedInitialLoad && (
+        <ExoVaultLoader
+          isReady={isInitialDataReady}
+          authLoading={authLoading}
+          error={syncError}
+          onRetry={retrySync}
+          onComplete={() => setHasCompletedInitialLoad(true)}
+        />
       )}
 
-      <main className={showAppShell ? "main-content" : ""}>
-        <AnimatedPage>
-          <Outlet context={outletContext} />
-        </AnimatedPage>
-      </main>
-    </div>
+      <motion.div
+        className={showAppShell ? "app-container" : ""}
+        initial={false}
+        animate={
+          hasCompletedInitialLoad
+            ? { opacity: 1, y: 0 }
+            : { opacity: 0, y: 10 }
+        }
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        style={{
+          visibility: hasCompletedInitialLoad ? "visible" : "hidden",
+        }}
+      >
+        <RouteSeo />
+        {showAppShell && <Sidebar />}
+        {showAppShell && currentUser && (
+          <AIAssistant expenses={expenses} addExpense={addExpense} currency={currency} />
+        )}
+
+        <main className={showAppShell ? "main-content" : ""}>
+          <AnimatedPage>
+            <Outlet context={outletContext} />
+          </AnimatedPage>
+        </main>
+      </motion.div>
+    </>
   );
 }
 
