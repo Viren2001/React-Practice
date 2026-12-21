@@ -516,6 +516,13 @@ body {
   z-index: 1;
 }
 
+/* Same colour as the loader, so a refresh never flashes white before React starts. */
+#root:empty {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-sidebar);
+}
+
 /* Typography hierarchy */
 h1,
 h2,
