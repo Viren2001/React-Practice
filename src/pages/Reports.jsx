@@ -8,7 +8,7 @@ import Skeleton, {
   DonutChartSkeleton,
   RadarChartSkeleton,
 } from "../components/Skeleton";
-import { isDateInPeriod } from "../utils/dateUtils";
+import { getLocalMonth, isDateInPeriod, parseLocalDate } from "../utils/dateUtils";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import {
   PieChart,
@@ -49,7 +49,7 @@ function Reports({
   currency = "₹",
   budget = 0,
 }) {
-  const [month, setMonth] = useState(propMonth || new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(propMonth || getLocalMonth());
   const [prevPropMonth, setPrevPropMonth] = useState(propMonth);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
@@ -95,7 +95,7 @@ function Reports({
   const timeData = Object.entries(dailyTotals)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, dayTotal]) => {
-      const d = new Date(date);
+      const d = parseLocalDate(date);
       return {
         date: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
         fullDate: date,

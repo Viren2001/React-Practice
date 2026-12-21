@@ -5,13 +5,14 @@ import CustomDropdown from "./CustomDropdown";
 import ConfirmDialog from "./ConfirmDialog";
 import { autoCategorize } from "../utils/autoCategorize";
 import { parseReceiptImage } from "../utils/geminiService";
+import { getLocalDate } from "../utils/dateUtils";
 import { useToast } from "../contexts/ToastContext";
 
 function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory }) {
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState(categories[0] || "Food");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => getLocalDate());
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [hasManuallyChangedCategory, setHasManuallyChangedCategory] = useState(false);
@@ -54,14 +55,14 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory 
       name: name.trim(),
       amount: parseFloat(amount),
       category,
-      date: date || new Date().toISOString().slice(0, 10),
+      date: date || getLocalDate(),
       isRecurring,
     });
 
     setName("");
     setAmount("");
     setCategory(categories[0] || "Food");
-    setDate(new Date().toISOString().slice(0, 10));
+    setDate(getLocalDate());
     setHasManuallyChangedCategory(false);
     setIsAutoSuggesting(false);
     setIsRecurring(false);
@@ -146,14 +147,7 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory 
       if (parsed) {
         if (parsed.name) setName(parsed.name);
         if (parsed.amount) setAmount(String(parsed.amount));
-        if (parsed.category) {
-          if (categories.includes(parsed.category)) {
-            setCategory(parsed.category);
-          } else {
-            addCategory(parsed.category);
-            setCategory(parsed.category);
-          }
-        }
+        if (parsed.category) setCategory(parsed.category);
         if (parsed.date) setDate(parsed.date);
 
         setErrors({});
@@ -162,7 +156,7 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory 
       }
     } catch (err) {
       console.error(err);
-      setScanError("Could not read receipt. Check your Gemini API key or enter details manually.");
+      setScanError("Could not read this receipt. Try again or enter the details manually.");
       toast?.error("Receipt scan failed.");
     } finally {
       setIsScanning(false);
@@ -258,6 +252,7 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory 
           <input
             id="expense-name-input"
             type="text"
+            maxLength={200}
             placeholder="e.g. Starbucks Coffee"
             value={name}
             onChange={handleNameChange}

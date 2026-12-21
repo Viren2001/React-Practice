@@ -1,4 +1,11 @@
-import { isDateInPeriod } from "./dateUtils";
+import { isDateInPeriod, parseLocalDate } from "./dateUtils";
+
+/** Quotes user text and stops spreadsheets from running it as a formula. */
+export function csvText(value) {
+  const text = String(value ?? "");
+  const safe = /^\s*[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
 
 export function exportToCSV(expenses, monthFilter) {
   if (!expenses || expenses.length === 0) return;
@@ -11,7 +18,7 @@ export function exportToCSV(expenses, monthFilter) {
   if (filtered.length === 0) return;
 
   // 1. Sort expenses by date (Newest first or Oldest first? User said date wise, usually Oldest to Newest for reports)
-  const sorted = [...filtered].sort((a, b) => new Date(a.date) - new Date(b.date));
+  const sorted = [...filtered].sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
 
   const headers = ["Name", "Amount", "Category", "Date", "Recurring"];
   const rows = [];
@@ -41,10 +48,10 @@ export function exportToCSV(expenses, monthFilter) {
 
     // Push the transaction row
     rows.push([
-      `"${exp.name?.replace(/"/g, '""') || ""}"`,
+      csvText(exp.name),
       amt,
-      `"${exp.category || ""}"`,
-      `'${exp.date || ""}`, // Prefix with single quote to force text in Excel (no ### anymore!)
+      csvText(exp.category),
+      csvText(`'${exp.date || ""}`), // Prefix with single quote to force text in Excel (no ### anymore!)
       exp.isRecurring ? "Yes" : "No"
     ]);
 

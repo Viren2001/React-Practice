@@ -1,17 +1,17 @@
 import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MessageSquare, X, Send, Bot, Plus, Loader2 } from "lucide-react";
-import { chatWithAI, parseExpense, isAIEnabled, isDemoMode } from "../utils/geminiService";
+import { chatWithAI, parseExpense, isDemoMode } from "../utils/geminiService";
 import { useToast } from "../contexts/ToastContext";
 
-const AIAssistant = ({ expenses = [], addExpense, currency = "₹" }) => {
+const AIAssistant = ({ expenses = [], addExpense, categories = [], currency = "₹" }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
     {
       id: 1,
       role: "assistant",
       content: isDemoMode
-        ? "Running in offline demo mode. You can still type quick entries like 'Spent 250 on coffee' to test expense parsing, or add a Gemini API key for full ledger Q&A."
+        ? "Running in offline demo mode. You can still type quick entries like 'Spent 250 on coffee' to add an expense. Full ledger Q&A is not enabled yet."
         : "Ask anything about your recent spending, or type an entry like 'Spent 420 on groceries' to add it to your ledger.",
       timestamp: new Date(),
     },
@@ -20,6 +20,7 @@ const AIAssistant = ({ expenses = [], addExpense, currency = "₹" }) => {
   const [isLoading, setIsLoading] = useState(false);
   const chatEndRef = useRef(null);
   const inputRef = useRef(null);
+  const savingIdsRef = useRef(new Set());
   const toast = useToast();
 
   useEffect(() => {
@@ -56,7 +57,7 @@ const AIAssistant = ({ expenses = [], addExpense, currency = "₹" }) => {
     try {
       const lower = userMsg.toLowerCase();
       if (lower.startsWith("spent") || lower.includes("$") || lower.includes("₹") || lower.includes("price")) {
-        const parsed = await parseExpense(userMsg);
+        const parsed = await parseExpense(userMsg, categories);
         if (parsed && parsed.amount) {
           const aiResponse = {
             id: Date.now() + 1,
@@ -88,14 +89,22 @@ const AIAssistant = ({ expenses = [], addExpense, currency = "₹" }) => {
     }
   };
 
-  const confirmExpense = async (data) => {
-    await addExpense({
-      name: data.name,
-      amount: data.amount,
-      category: data.category || "Other",
-      date: data.date || new Date().toISOString().slice(0, 10),
-      createdAt: Date.now(),
-    });
+  const confirmExpense = async ({ id, data }) => {
+    // The ref blocks a second click that lands before the button re-renders as disabled.
+    if (savingIdsRef.current.has(id)) return;
+    savingIdsRef.current.add(id);
+
+    const setSaveStatus = (saveStatus) =>
+      setMessages((prev) => prev.map((msg) => (msg.id === id ? { ...msg, saveStatus } : msg)));
+
+    setSaveStatus("saving");
+    const saved = await addExpense(data);
+    if (!saved) {
+      savingIdsRef.current.delete(id);
+      setSaveStatus(null);
+      return;
+    }
+    setSaveStatus("saved");
 
     setMessages((prev) => [
       ...prev,
@@ -109,8 +118,6 @@ const AIAssistant = ({ expenses = [], addExpense, currency = "₹" }) => {
 
     toast.success("Transaction added from assistant");
   };
-
-  if (!isAIEnabled) return null;
 
   return (
     <div className="ai-assistant-wrapper">
@@ -162,11 +169,18 @@ const AIAssistant = ({ expenses = [], addExpense, currency = "₹" }) => {
                     {msg.data && (
                       <button
                         type="button"
-                        onClick={() => confirmExpense(msg.data)}
+                        onClick={() => confirmExpense(msg)}
+                        disabled={Boolean(msg.saveStatus)}
                         className="ai-add-btn"
                       >
                         <Plus size={14} aria-hidden="true" />
-                        <span>Add transaction</span>
+                        <span>
+                          {msg.saveStatus === "saved"
+                            ? "Added"
+                            : msg.saveStatus === "saving"
+                              ? "Adding..."
+                              : "Add transaction"}
+                        </span>
                       </button>
                     )}
                   </div>
