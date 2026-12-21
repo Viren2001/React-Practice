@@ -81,6 +81,7 @@ function EditExpenseModalContent({ expense, onSave, onClose, categories = [], de
               ref={nameInputRef}
               id="edit-tx-name"
               type="text"
+              maxLength={200}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);

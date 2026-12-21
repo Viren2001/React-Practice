@@ -18,7 +18,7 @@ import CategoryVarianceMatrix from "../components/CategoryVarianceMatrix";
 import MoneyAnalyzer from "../components/MoneyAnalyzer";
 import { computeIntelligenceMetrics } from "../utils/intelligenceEngine";
 import { exportToCSV } from "../utils/exportCSV";
-import { isDateInPeriod, formatPeriodLabel } from "../utils/dateUtils";
+import { isDateInPeriod, formatPeriodLabel, parseLocalDate } from "../utils/dateUtils";
 import {
   Wallet,
   ArrowRight,
@@ -344,7 +344,7 @@ function Dashboard({
                       <div className="expense-item-name">{exp.name}</div>
                       <div className="expense-item-meta">
                         {exp.category} ·{" "}
-                        {new Date(exp.date).toLocaleDateString(undefined, {
+                        {parseLocalDate(exp.date).toLocaleDateString(undefined, {
                           month: "short",
                           day: "numeric",
                           year: "numeric",

@@ -1,9 +1,22 @@
+/** Local calendar date as YYYY-MM-DD. toISOString() would give the UTC date instead. */
+export const getLocalDate = (date = new Date()) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+/** Current local month as YYYY-MM. */
+export const getLocalMonth = () => getLocalDate().slice(0, 7);
+
+/** Reads YYYY-MM-DD as local midnight. new Date("YYYY-MM-DD") would read it as UTC. */
+export const parseLocalDate = (dateString) => {
+    const [year, month, day] = String(dateString ?? "").slice(0, 10).split("-").map(Number);
+    return new Date(year, month - 1, day);
+};
+
 export const isDateInPeriod = (dateString, period) => {
     if (!dateString) return false;
     if (period === "All") return true;
 
     const [year, part] = period.split("-");
-    const expDate = new Date(dateString);
+    const expDate = parseLocalDate(dateString);
     const expYear = expDate.getFullYear().toString();
 
     // Yearly
@@ -33,7 +46,7 @@ export const formatPeriodLabel = (period) => {
     }
 
     // Monthly
-    const date = new Date(`${period}-02`); 
+    const date = parseLocalDate(`${period}-02`); 
     return `${date.toLocaleString('default', { month: 'short' })} ${year}`;
 };
 

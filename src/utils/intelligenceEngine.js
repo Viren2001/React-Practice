@@ -1,4 +1,4 @@
-import { isDateInPeriod, getDaysInPeriod } from "./dateUtils";
+import { isDateInPeriod, getDaysInPeriod, parseLocalDate } from "./dateUtils";
 
 /**
  * Returns the YYYY-MM string offset by `offsetMonths` from a given YYYY-MM string.
@@ -38,7 +38,7 @@ function buildRecentDailySparkline(expenses, endDate, count = 12) {
 
   expenses.forEach((exp) => {
     if (!exp.date) return;
-    const d = new Date(exp.date);
+    const d = parseLocalDate(exp.date);
     const dayMs = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     const diffDays = Math.round((endMs - dayMs) / oneDay);
     if (diffDays >= 0 && diffDays < count) {
@@ -158,7 +158,7 @@ export function computeIntelligenceMetrics({
     const dailyTotals = new Array(totalPeriodDays + 1).fill(0);
     periodExpenses.forEach((exp) => {
       if (!exp.date) return;
-      const d = new Date(exp.date);
+      const d = parseLocalDate(exp.date);
       if (d.getFullYear() === y && d.getMonth() + 1 === m) {
         const dayNum = d.getDate();
         if (dayNum >= 1 && dayNum <= totalPeriodDays) {
@@ -213,7 +213,7 @@ export function computeIntelligenceMetrics({
     }
   } else {
     // Fallback for Quarterly / Yearly / All: aggregate by date
-    const sorted = [...periodExpenses].sort((a, b) => new Date(a.date) - new Date(b.date));
+    const sorted = [...periodExpenses].sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
     const grouped = {};
     sorted.forEach((exp) => {
       const key = exp.date;
@@ -222,7 +222,7 @@ export function computeIntelligenceMetrics({
     let running = 0;
     Object.entries(grouped).forEach(([date, amt]) => {
       running += amt;
-      const d = new Date(date);
+      const d = parseLocalDate(date);
       forecastSeries.push({
         day: date,
         displayDate: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),

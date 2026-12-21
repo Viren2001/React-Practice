@@ -11,7 +11,7 @@ import { getCategoryIcon } from "../utils/categoryIcons";
 import { useToast } from "../contexts/ToastContext";
 import MonthSelector from "../components/MonthSelector";
 import CustomDropdown from "../components/CustomDropdown";
-import { isDateInPeriod } from "../utils/dateUtils";
+import { isDateInPeriod, parseLocalDate } from "../utils/dateUtils";
 import {
   Search,
   Pencil,
@@ -142,8 +142,8 @@ function Expenses({
   );
 
   const sortedExpenses = [...filteredExpenses].sort((a, b) => {
-    if (sortBy === "date-desc") return new Date(b.date) - new Date(a.date);
-    if (sortBy === "date-asc") return new Date(a.date) - new Date(b.date);
+    if (sortBy === "date-desc") return parseLocalDate(b.date) - parseLocalDate(a.date);
+    if (sortBy === "date-asc") return parseLocalDate(a.date) - parseLocalDate(b.date);
     if (sortBy === "amount-desc") return Number(b.amount) - Number(a.amount);
     if (sortBy === "amount-asc") return Number(a.amount) - Number(b.amount);
     return 0;
@@ -574,7 +574,7 @@ function Expenses({
                         </div>
                         <span className="expense-item-meta">
                           {exp.category} ·{" "}
-                          {new Date(exp.date).toLocaleDateString(undefined, {
+                          {parseLocalDate(exp.date).toLocaleDateString(undefined, {
                             month: "short",
                             day: "numeric",
                             year: "numeric",

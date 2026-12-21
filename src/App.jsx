@@ -24,6 +24,7 @@ import {
   where,
   onSnapshot,
   addDoc,
+  setDoc,
   deleteDoc,
   doc,
   updateDoc,
@@ -32,6 +33,8 @@ import {
 } from "firebase/firestore";
 import AnimatedPage from "./components/AnimatedPage";
 import { readCachedSettings, writeCachedSettings, clearCachedSettings } from "./utils/dataCache";
+import { getLocalMonth } from "./utils/dateUtils";
+import { getDueRecurringExpenses } from "./utils/recurring";
 import "./App.css";
 import "./styles/Auth.css";
 import "./styles/app-shell.css";
@@ -49,9 +52,14 @@ const DEFAULT_CATEGORIES = [
   "Other",
 ];
 
-function getInitialMonth() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+const MAX_BATCH_SIZE = 500;
+
+async function deleteInBatches(refs) {
+  for (let i = 0; i < refs.length; i += MAX_BATCH_SIZE) {
+    const batch = writeBatch(db);
+    refs.slice(i, i + MAX_BATCH_SIZE).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
 }
 
 function AppLayout() {
@@ -64,13 +72,14 @@ function AppLayout() {
 
   const [expenses, setExpenses] = useState([]);
   const [isExpensesLoaded, setIsExpensesLoaded] = useState(false);
+  const [isServerSynced, setIsServerSynced] = useState(false);
   const [isSettingsLoaded, setIsSettingsLoaded] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState("");
   const [syncNonce, setSyncNonce] = useState(0);
 
   const [category, setCategory] = useState("All");
-  const [month, setMonth] = useState(getInitialMonth);
+  const [month, setMonth] = useState(getLocalMonth);
   const [settingsDocId, setSettingsDocId] = useState(() => initialCachedSettings?.settingsDocId ?? null);
   const [categories, setCategories] = useState(
     () => initialCachedSettings?.categories || DEFAULT_CATEGORIES
@@ -100,6 +109,7 @@ function AppLayout() {
       setAlertThreshold(80);
       setExpenses([]);
       setIsExpensesLoaded(false);
+      setIsServerSynced(false);
       setIsSettingsLoaded(false);
       setIsSyncing(false);
       setSyncError("");
@@ -347,9 +357,17 @@ function AppLayout() {
 
     const q = query(collection(db, "expenses"), where("userId", "==", currentUser.uid));
 
+    let isFirstSnapshot = true;
     const unsubscribe = onSnapshot(
       q,
+      { includeMetadataChanges: true },
       (snapshot) => {
+        if (!snapshot.metadata.fromCache) setIsServerSynced(true);
+
+        // Metadata-only events carry no new data, so skip the re-render.
+        if (!isFirstSnapshot && snapshot.docChanges().length === 0) return;
+        isFirstSnapshot = false;
+
         setSyncError("");
         const expensesData = snapshot.docs
           .map((docSnap) => ({
@@ -373,29 +391,22 @@ function AppLayout() {
     return unsubscribe;
   }, [currentUser, syncNonce]);
 
+  // Firestore applies each write to the snapshot listener above immediately and undoes just
+  // that write if the server rejects it, so these need no optimistic state of their own.
   const addExpense = useCallback(
     async (expense) => {
       if (!currentUser) return false;
-      const tempId = `temp-${Date.now()}`;
-      const optimisticEntry = {
-        ...expense,
-        id: tempId,
-        userId: currentUser.uid,
-        createdAt: Date.now(),
-      };
-      setExpenses((prev) => [...prev, optimisticEntry]);
+      const { id: _ignored, ...payload } = expense;
 
       try {
-        const { id: _ignored, ...payload } = expense;
         await addDoc(collection(db, "expenses"), {
           ...payload,
           userId: currentUser.uid,
-          createdAt: optimisticEntry.createdAt,
+          createdAt: Date.now(),
         });
         return true;
       } catch (error) {
         console.error("Error adding expense: ", error);
-        setExpenses((prev) => prev.filter((item) => item.id !== tempId));
         toast?.error("Failed to save transaction. Please try again.");
         return false;
       }
@@ -403,137 +414,90 @@ function AppLayout() {
     [currentUser, toast]
   );
 
-  // Recurring expenses check: Runs once per session when expenses are loaded
+  // Adds this month's recurring expenses once per session. Waits for server data, because a
+  // stale offline cache could be missing entries another device has already created.
   useEffect(() => {
-    if (!currentUser || !isExpensesLoaded || expenses.length === 0 || hasCheckedRecurringRef.current) return;
-
-    const currentMonth = new Date().toISOString().slice(0, 7);
-    const recurringTemplates = expenses.filter((exp) => exp.isRecurring);
-    const uniqueTemplatesMap = new Map();
-
-    recurringTemplates.forEach((exp) => {
-      const key = `${exp.name}-${exp.category}-${exp.amount}`;
-      if (!uniqueTemplatesMap.has(key)) {
-        uniqueTemplatesMap.set(key, exp);
-      }
-    });
-
-    uniqueTemplatesMap.forEach(async (tmpl) => {
-      const existsInCurrentMonth = expenses.some(
-        (exp) =>
-          exp.name === tmpl.name &&
-          exp.category === tmpl.category &&
-          exp.amount === tmpl.amount &&
-          exp.date?.slice(0, 7) === currentMonth
-      );
-
-      if (!existsInCurrentMonth) {
-        const day = tmpl.date?.slice(8, 10) || "01";
-        const newDate = `${currentMonth}-${day}`;
-
-        await addExpense({
-          name: tmpl.name,
-          amount: tmpl.amount,
-          category: tmpl.category,
-          date: newDate,
-          isRecurring: true,
-          isAutoGenerated: true,
-        });
-      }
-    });
-
+    if (!currentUser || !isServerSynced || expenses.length === 0 || hasCheckedRecurringRef.current) return;
     hasCheckedRecurringRef.current = true;
-  }, [expenses, currentUser, isExpensesLoaded, addExpense]);
+
+    getDueRecurringExpenses(expenses, currentUser.uid).forEach(({ id, data }) => {
+      // The ID is the same in every tab and device, so simultaneous runs cannot duplicate it.
+      setDoc(doc(db, "expenses", id), {
+        ...data,
+        userId: currentUser.uid,
+        createdAt: Date.now(),
+      }).catch((error) => {
+        // Also reached when another tab created it first: the rules reject the overwrite.
+        console.warn("Recurring expense was not added:", error);
+      });
+    });
+  }, [expenses, currentUser, isServerSynced]);
 
   const editExpense = useCallback(
     async (id, updatedData) => {
       if (!currentUser) return false;
-      const prevExpenses = expenses;
-      setExpenses((prev) =>
-        prev.map((exp) => (exp.id === id ? { ...exp, ...updatedData, updatedAt: Date.now() } : exp))
-      );
 
       try {
-        const docRef = doc(db, "expenses", id);
-        await updateDoc(docRef, {
+        await updateDoc(doc(db, "expenses", id), {
           ...updatedData,
           updatedAt: Date.now(),
         });
         return true;
       } catch (error) {
         console.error("Error updating expense: ", error);
-        setExpenses(prevExpenses);
         toast?.error("Failed to update transaction. Changes reverted.");
         return false;
       }
     },
-    [currentUser, expenses, toast]
+    [currentUser, toast]
   );
 
   const deleteExpense = useCallback(
     async (id) => {
       if (!currentUser) return false;
-      const prevExpenses = expenses;
-      setExpenses((prev) => prev.filter((exp) => exp.id !== id));
 
       try {
         await deleteDoc(doc(db, "expenses", id));
         return true;
       } catch (error) {
         console.error("Error deleting expense: ", error);
-        setExpenses(prevExpenses);
         toast?.error("Failed to delete transaction. Restored.");
         return false;
       }
     },
-    [currentUser, expenses, toast]
+    [currentUser, toast]
   );
 
   const deleteMultipleExpenses = useCallback(
     async (ids) => {
       if (!currentUser || !ids || ids.length === 0) return false;
-      const prevExpenses = expenses;
-      const idSet = new Set(ids);
-      setExpenses((prev) => prev.filter((exp) => !idSet.has(exp.id)));
 
       try {
-        const batch = writeBatch(db);
-        ids.forEach((id) => {
-          batch.delete(doc(db, "expenses", id));
-        });
-        await batch.commit();
+        await deleteInBatches(ids.map((id) => doc(db, "expenses", id)));
         return true;
       } catch (error) {
         console.error("Error deleting multiple expenses: ", error);
-        setExpenses(prevExpenses);
-        toast?.error("Bulk delete failed. Transactions restored.");
+        toast?.error("Bulk delete did not finish. Anything still listed was not deleted.");
         return false;
       }
     },
-    [currentUser, expenses, toast]
+    [currentUser, toast]
   );
 
   const deleteAllExpenses = useCallback(async () => {
     if (!currentUser) return false;
-    const prevExpenses = expenses;
-    setExpenses([]);
 
     try {
       const q = query(collection(db, "expenses"), where("userId", "==", currentUser.uid));
       const querySnapshot = await getDocs(q);
-      const batch = writeBatch(db);
-      querySnapshot.forEach((docSnap) => {
-        batch.delete(docSnap.ref);
-      });
-      await batch.commit();
+      await deleteInBatches(querySnapshot.docs.map((docSnap) => docSnap.ref));
       return true;
     } catch (error) {
       console.error("Error deleting all expenses: ", error);
-      setExpenses(prevExpenses);
-      toast?.error("Could not clear transactions. Restored.");
+      toast?.error("Could not clear everything. Anything still listed was not deleted.");
       return false;
     }
-  }, [currentUser, expenses, toast]);
+  }, [currentUser, toast]);
 
   const outletContext = useMemo(
     () => ({
@@ -631,7 +595,7 @@ function AppLayout() {
         <RouteSeo />
         {showAppShell && <Sidebar />}
         {showAppShell && currentUser && (
-          <AIAssistant expenses={expenses} addExpense={addExpense} currency={currency} />
+          <AIAssistant expenses={expenses} addExpense={addExpense} categories={categories} currency={currency} />
         )}
 
         <main className={showAppShell ? "main-content" : ""}>

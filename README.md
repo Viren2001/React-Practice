@@ -65,11 +65,23 @@ Recent updates have implemented:
     VITE_FIREBASE_STORAGE_BUCKET=your_bucket
     VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
     VITE_FIREBASE_APP_ID=your_app_id
+    VITE_AI_ENABLED=false
     ```
 4.  **Launch the App**
     ```bash
     npm run dev
     ```
+
+### Enabling the AI assistant (optional)
+The Gemini key is stored as a server-side secret, never in the browser. Cloud Functions require the Firebase **Blaze** plan.
+
+```bash
+npm --prefix functions install
+firebase functions:secrets:set GEMINI_API_KEY
+firebase deploy --only functions,firestore:rules
+```
+
+Then set `VITE_AI_ENABLED=true` in `.env`, rebuild and deploy hosting. Without it, the app uses a simple offline parser.
 
 ## 📄 License
 Distributed under the MIT License. See `LICENSE` for more information.
