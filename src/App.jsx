@@ -1,6 +1,5 @@
 import { createBrowserRouter, RouterProvider, Outlet, useOutletContext, useLocation } from "react-router-dom";
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { motion } from "framer-motion";
+import { lazy, Suspense, useState, useEffect, useCallback, useRef, useMemo } from "react";
 import ExoVaultLoader from "./components/ExoVaultLoader";
 import Sidebar from "./components/Sidebar";
 import AIAssistant from "./components/AIAssistant";
@@ -11,7 +10,6 @@ import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
-import Landing from "./pages/Landing";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { PageRouteSkeleton } from "./components/Skeleton";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
@@ -38,6 +36,9 @@ import { getDueRecurringExpenses } from "./utils/recurring";
 import "./App.css";
 import "./styles/Auth.css";
 import "./styles/app-shell.css";
+
+// Signed-in users never need the landing page or its scroll libraries.
+const Landing = lazy(() => import("./pages/Landing"));
 
 const DEFAULT_CATEGORIES = [
   "Food",
@@ -499,8 +500,13 @@ function AppLayout() {
     }
   }, [currentUser, toast]);
 
+  // The page appears as the loader's door opens, slightly before the loader itself is gone.
+  const [isAppVisible, setIsAppVisible] = useState(false);
+  const [isLoaderDone, setIsLoaderDone] = useState(false);
+
   const outletContext = useMemo(
     () => ({
+      isAppVisible,
       expenses,
       isExpensesLoaded,
       isSettingsLoaded,
@@ -553,13 +559,12 @@ function AppLayout() {
       addCategory,
       deleteCategory,
       category,
+      isAppVisible,
     ]
   );
 
   const isAuthPage = location.pathname === "/login" || location.pathname === "/signup";
   const showAppShell = !isAuthPage && Boolean(currentUser || (authLoading && authHint));
-
-  const [hasCompletedInitialLoad, setHasCompletedInitialLoad] = useState(false);
 
   const isInitialDataReady = useMemo(() => {
     if (authLoading) return false;
@@ -569,28 +574,20 @@ function AppLayout() {
 
   return (
     <>
-      {!hasCompletedInitialLoad && (
+      {!isLoaderDone && (
         <ExoVaultLoader
           isReady={isInitialDataReady}
           authLoading={authLoading}
           error={syncError}
           onRetry={retrySync}
-          onComplete={() => setHasCompletedInitialLoad(true)}
+          onOpen={() => setIsAppVisible(true)}
+          onComplete={() => setIsLoaderDone(true)}
         />
       )}
 
-      <motion.div
+      <div
         className={showAppShell ? "app-container" : ""}
-        initial={false}
-        animate={
-          hasCompletedInitialLoad
-            ? { opacity: 1, y: 0 }
-            : { opacity: 0, y: 10 }
-        }
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        style={{
-          visibility: hasCompletedInitialLoad ? "visible" : "hidden",
-        }}
+        style={{ visibility: isAppVisible ? "visible" : "hidden" }}
       >
         <RouteSeo />
         {showAppShell && <Sidebar />}
@@ -603,7 +600,7 @@ function AppLayout() {
             <Outlet context={outletContext} />
           </AnimatedPage>
         </main>
-      </motion.div>
+      </div>
     </>
   );
 }
@@ -618,7 +615,9 @@ function HomeRoute() {
       <Dashboard {...context} />
     </ProtectedRoute>
   ) : (
-    <Landing />
+    <Suspense fallback={null}>
+      <Landing isReady={context.isAppVisible} />
+    </Suspense>
   );
 }
 

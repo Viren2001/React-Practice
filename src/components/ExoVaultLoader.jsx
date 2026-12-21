@@ -1,278 +1,158 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useTheme, PALETTES } from "../contexts/ThemeContext";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { animate, useReducedMotion } from "framer-motion";
+import { DIAL } from "./landing/wordmarkGeometry";
 import "../styles/ExoVaultLoader.css";
 
-const LOADING_MESSAGES = [
-  "Initializing your financial workspace...",
-  "Securing your financial data...",
-  "Analyzing expense insights...",
-  "Preparing your budget analytics...",
-  "Synchronizing your dashboard...",
-  "Almost ready...",
-];
+const TICKS = Array.from({ length: 48 }, (_, i) => i * 7.5);
+const { outer, hole, door } = DIAL;
+const VIEW_BOX = `${-outer} ${-outer} ${outer * 2} ${outer * 2}`;
 
+/**
+ * Shown on every page load. The vault dial turns as the app gets ready, then its door opens
+ * and the page appears through it.
+ *
+ * onOpen fires when the door starts to open, so the page behind must be visible from then on.
+ */
 export default function ExoVaultLoader({
   isReady = false,
   authLoading = true,
   error = "",
   onRetry,
+  onOpen,
   onComplete,
 }) {
-  const prefersReducedMotion = useReducedMotion();
-  const { isDarkMode, palette } = useTheme();
-  const [progress, setProgress] = useState(0);
-  const [messageIndex, setMessageIndex] = useState(0);
-  const [isExiting, setIsExiting] = useState(false);
+  const reducedMotion = useReducedMotion();
+  const [isOpening, setIsOpening] = useState(false);
+  const progressRef = useRef(0);
+  const screenRef = useRef(null);
+  const ringRef = useRef(null);
+  const ticksRef = useRef(null);
+  const doorRef = useRef(null);
+  const handleRef = useRef(null);
+  const percentRef = useRef(null);
 
-  const themeVars = useMemo(() => {
-    const active = PALETTES.find((p) => p.id === palette) || PALETTES[0];
-    const [bg, primary, accent] = isDarkMode ? active.swatches.dark : active.swatches.light;
-    return {
-      "--loader-bg": bg,
-      "--loader-primary": primary,
-      "--loader-accent": accent,
-      "--loader-text": isDarkMode ? "#f8fafc" : "#0f172a",
-      "--loader-muted": isDarkMode ? "#94a3b8" : "#64748b",
-      "--loader-grid": isDarkMode ? "rgba(255, 255, 255, 0.03)" : "rgba(15, 23, 42, 0.045)",
-      "--loader-border": isDarkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(15, 23, 42, 0.1)",
-      "--loader-track": isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(15, 23, 42, 0.08)",
-      "--loader-tile-bg": isDarkMode
-        ? "linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.015) 100%)"
-        : "linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.6) 100%)",
-      "--loader-tile-shadow": isDarkMode
-        ? "0 12px 32px -8px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.14)"
-        : "0 12px 28px -8px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9)",
-      "--loader-ring-base": isDarkMode ? "rgba(255, 255, 255, 0.07)" : "rgba(15, 23, 42, 0.08)",
-      "--loader-ring-tick": isDarkMode ? "rgba(255, 255, 255, 0.12)" : "rgba(15, 23, 42, 0.14)",
-    };
-  }, [isDarkMode, palette]);
+  const handleOpen = useEffectEvent(() => onOpen?.());
+  const handleComplete = useEffectEvent(() => onComplete?.());
 
-  const targetProgress = useMemo(() => {
-    if (isReady) return 100;
-    if (authLoading) return 42;
-    return 84;
-  }, [isReady, authLoading]);
+  const target = isReady ? 100 : authLoading ? 42 : 84;
 
   useEffect(() => {
-    if (error) return undefined;
+    if (error || isOpening) return undefined;
+    let frame;
+    let last = performance.now();
 
-    let rafId;
-    const tick = () => {
-      setProgress((prev) => {
-        if (prev >= targetProgress) return prev;
-        const diff = targetProgress - prev;
-        const step = isReady ? Math.max(diff * 0.22, 1.8) : Math.max(diff * 0.06, 0.35);
-        return Math.min(prev + step, targetProgress);
+    const tick = (now) => {
+      const seconds = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const gap = target - progressRef.current;
+      const speed = isReady ? Math.max(gap * 7, 60) : gap * 3;
+      const progress = Math.max(progressRef.current, Math.min(target, progressRef.current + speed * seconds));
+      progressRef.current = progress;
+
+      [...ticksRef.current.children].forEach((el, i) =>
+        el.classList.toggle("is-on", i < (progress / 100) * TICKS.length)
+      );
+      handleRef.current.setAttribute("transform", `rotate(${progress * 3.6})`);
+      percentRef.current.textContent = Math.round(progress);
+
+      if (progress >= 100) setIsOpening(true);
+      else frame = requestAnimationFrame(tick);
+    };
+
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target, isReady, error, isOpening]);
+
+  useEffect(() => {
+    if (!isOpening) return undefined;
+    const screen = screenRef.current;
+    const ring = ringRef.current;
+    handleOpen();
+
+    if (reducedMotion) {
+      doorRef.current.style.opacity = 0;
+      const fade = animate(1, 0, {
+        duration: 0.2,
+        onUpdate: (value) => { screen.style.opacity = value; },
+        onComplete: handleComplete,
       });
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [targetProgress, isReady, error]);
-
-  useEffect(() => {
-    if (isReady || error) return undefined;
-
-    const interval = setInterval(() => {
-      setMessageIndex((prev) => (prev + 1) % (LOADING_MESSAGES.length - 1));
-    }, 1500);
-
-    return () => clearInterval(interval);
-  }, [isReady, error]);
-
-  useEffect(() => {
-    if (!isReady || isExiting) return undefined;
-
-    if (progress >= 99.5) {
-      const timer = setTimeout(() => {
-        setIsExiting(true);
-      }, prefersReducedMotion ? 50 : 180);
-      return () => clearTimeout(timer);
+      return () => fade.stop();
     }
-    return undefined;
-  }, [isReady, progress, isExiting, prefersReducedMotion]);
 
-  const displayProgress = isReady && progress >= 99.5 ? 100 : progress;
-  const roundedProgress = Math.min(100, Math.round(displayProgress));
-  const activeMessage = isReady
-    ? LOADING_MESSAGES[LOADING_MESSAGES.length - 1]
-    : LOADING_MESSAGES[messageIndex];
+    const size = ring.clientWidth;
+    const holeRadius = (size / 2) * (hole / outer);
+    const maxScale = (Math.hypot(window.innerWidth, window.innerHeight) / 2 / holeRadius) * 1.05;
+    const setHole = (radius) => screen.style.setProperty("--hole", `${radius}px`);
+    let travel;
+
+    setHole(holeRadius);
+    const swing = animate(1, 0, {
+      duration: 0.32,
+      ease: [0.5, 0, 0.75, 0],
+      onUpdate: (value) => { doorRef.current.style.transform = `scaleX(${value})`; },
+      onComplete: () => {
+        travel = animate(0, 1, {
+          duration: 0.75,
+          ease: [0.6, 0, 0.3, 1],
+          onUpdate: (value) => {
+            const scale = maxScale ** value;
+            // Resizing rather than transforming keeps the dial sharp as it passes.
+            ring.style.width = `${size * scale}px`;
+            setHole(holeRadius * scale);
+          },
+          onComplete: handleComplete,
+        });
+      },
+    });
+    return () => {
+      swing.stop();
+      travel?.stop();
+    };
+  }, [isOpening, reducedMotion]);
 
   return (
-    <motion.div
-      className="exovault-loader-overlay"
-      style={themeVars}
-      role="status"
-      aria-live="polite"
-      aria-label="Loading ExoVault"
-      initial={{ opacity: 1 }}
-      animate={isExiting ? { opacity: 0 } : { opacity: 1 }}
-      transition={{ duration: prefersReducedMotion ? 0.15 : 0.42, ease: [0.22, 1, 0.36, 1] }}
-      onAnimationComplete={() => {
-        if (isExiting && onComplete) {
-          onComplete();
-        }
-      }}
-    >
-      {/* Subtle architectural hairline grid */}
-      <div className="exovault-loader-grid" aria-hidden="true" />
-
-      {/* Centered Editorial Stage */}
-      <motion.div
-        className="exovault-loader-stage"
-        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: 12 }}
-        animate={
-          isExiting
-            ? { opacity: 0, scale: prefersReducedMotion ? 1 : 0.96, y: prefersReducedMotion ? 0 : -6 }
-            : { opacity: 1, scale: 1, y: 0 }
-        }
-        transition={{ duration: prefersReducedMotion ? 0.15 : 0.45, ease: [0.22, 1, 0.36, 1] }}
-      >
-        {/* Precision Vault Dial Emblem */}
-        <div className="exovault-logo-stage">
-          {/* Outer rotating emerald arc */}
-          <motion.svg
-            className="exovault-logo-ring-outer"
-            viewBox="0 0 96 96"
-            fill="none"
-            animate={prefersReducedMotion ? undefined : { rotate: 360 }}
-            transition={{ duration: 9, repeat: Infinity, ease: "linear" }}
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id="exoDialGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="var(--loader-primary)" stopOpacity="0.95" />
-                <stop offset="55%" stopColor="var(--loader-accent)" stopOpacity="0.55" />
-                <stop offset="100%" stopColor="var(--loader-primary)" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <circle
-              cx="48"
-              cy="48"
-              r="45"
-              stroke="var(--loader-ring-base)"
-              strokeWidth="1"
-            />
-            <circle
-              cx="48"
-              cy="48"
-              r="45"
-              stroke="url(#exoDialGrad)"
-              strokeWidth="1.5"
-              strokeDasharray="96 186"
-              strokeLinecap="round"
-            />
-          </motion.svg>
-
-          {/* Inner precision tick ring */}
-          <motion.svg
-            className="exovault-logo-ring-inner"
-            viewBox="0 0 74 74"
-            fill="none"
-            animate={prefersReducedMotion ? undefined : { rotate: -360 }}
-            transition={{ duration: 18, repeat: Infinity, ease: "linear" }}
-            aria-hidden="true"
-          >
-            <circle
-              cx="37"
-              cy="37"
-              r="34"
-              stroke="var(--loader-ring-tick)"
-              strokeWidth="1"
-              strokeDasharray="1.5 7.5"
-            />
-          </motion.svg>
-
-          {/* Minimalist Vault Monogram */}
-          <motion.div
-            className="exovault-logo-core"
-            initial={prefersReducedMotion ? false : { scale: 0.88, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.45, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect
-                x="3.5"
-                y="3.5"
-                width="17"
-                height="17"
-                rx="4.5"
-                stroke="var(--loader-text)"
-                strokeOpacity="0.85"
-                strokeWidth="1.5"
+    <div className={`vault-loader ${isOpening ? "is-opening" : ""}`} role="status" aria-label="Loading ExoVault">
+      <div className="vault-loader-screen" ref={screenRef}>
+        <svg className="vault-loader-ring" viewBox={VIEW_BOX} ref={ringRef} aria-hidden="true">
+          <circle r={outer} className="vault-loader-body" />
+          <circle r={hole} className="vault-loader-hole" />
+          <g ref={ticksRef}>
+            {TICKS.map((angle, i) => (
+              <line
+                key={angle}
+                y1={-outer + 9}
+                y2={-outer + (i % 4 === 0 ? 27 : 19)}
+                transform={`rotate(${angle})`}
               />
-              <circle
-                cx="12"
-                cy="12"
-                r="4"
-                stroke="var(--loader-primary)"
-                strokeWidth="1.5"
-              />
-              <path
-                d="M12 10.2V13.8M10.2 12H13.8"
-                stroke="var(--loader-accent)"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-              />
-            </svg>
-          </motion.div>
+            ))}
+          </g>
+        </svg>
+
+        <div className="vault-loader-foot" aria-hidden="true">
+          <span>ExoVault</span>
+          <span className="vault-loader-percent" ref={percentRef}>0</span>
         </div>
 
-        {/* Brand Name & Tagline */}
-        <h1 className="exovault-brand-name">ExoVault</h1>
-        <p className="exovault-brand-tagline">Your finances. In perfect focus.</p>
-
-        {/* Razor-thin Progress Bar & Status */}
-        <div className="exovault-progress-wrapper">
-          <div
-            className="exovault-progress-track"
-            role="progressbar"
-            aria-valuenow={roundedProgress}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <div
-              className="exovault-progress-fill"
-              style={{ width: `${displayProgress}%` }}
-            />
-          </div>
-
-          <div className="exovault-progress-meta">
-            <AnimatePresence mode="wait">
-              <motion.span
-                key={activeMessage}
-                className="exovault-status-message"
-                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -5 }}
-                transition={{ duration: 0.22, ease: "easeOut" }}
-              >
-                {activeMessage}
-              </motion.span>
-            </AnimatePresence>
-
-            <span className="exovault-progress-percent">{roundedProgress}%</span>
-          </div>
-        </div>
-
-        {/* Graceful Firebase Error Handling */}
         {error && (
-          <div className="exovault-loader-error">
-            <p className="exovault-loader-error-text">{error}</p>
-            {onRetry && (
-              <button
-                type="button"
-                className="exovault-loader-retry-btn"
-                onClick={onRetry}
-              >
-                Retry Connection
-              </button>
-            )}
+          <div className="vault-loader-error" role="alert">
+            <p>{error}</p>
+            {onRetry && <button type="button" onClick={onRetry}>Try again</button>}
           </div>
         )}
-      </motion.div>
-    </motion.div>
+      </div>
+
+      <svg className="vault-loader-door" viewBox={VIEW_BOX} ref={doorRef} aria-hidden="true">
+        <circle r={door} className="vault-loader-plate" />
+        <g ref={handleRef}>
+          {[0, 120, 240].map((angle) => (
+            <g key={angle} transform={`rotate(${angle})`}>
+              <line y2="-30" />
+              <circle cy="-32" r="6.5" />
+            </g>
+          ))}
+          <circle r="11" />
+        </g>
+      </svg>
+    </div>
   );
 }

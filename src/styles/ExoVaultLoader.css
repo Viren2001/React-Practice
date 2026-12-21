@@ -1,220 +1,81 @@
-/* ExoVault — Editorial Fintech Loader (Linear / Mercury / Stripe inspired) */
-.exovault-loader-overlay {
+/* Page loader: the vault dial from the wordmark, in the active palette. */
+.vault-loader {
+  --dial: clamp(190px, 42vmin, 340px);
   position: fixed;
   inset: 0;
   z-index: 9999;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--loader-bg, #04070d);
-  background-image:
-    radial-gradient(ellipse 65% 50% at 50% 42%, color-mix(in srgb, var(--loader-primary, #10b981) 10%, transparent) 0%, transparent 70%),
-    radial-gradient(ellipse 45% 35% at 50% 45%, color-mix(in srgb, var(--loader-accent, #14b8a6) 6%, transparent) 0%, transparent 65%);
-  color: var(--loader-text, #f8fafc);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   overflow: hidden;
+  color: var(--text-on-dark);
   user-select: none;
-  -webkit-font-smoothing: antialiased;
 }
+.vault-loader.is-opening { pointer-events: none; }
 
-/* Ultra-subtle architectural hairline grid */
-.exovault-loader-grid {
+/* The page shows through a hole that starts behind the door. */
+.vault-loader-screen {
+  --hole: 0px;
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(to right, var(--loader-grid, rgba(255, 255, 255, 0.024)) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--loader-grid, rgba(255, 255, 255, 0.024)) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(circle at 50% 46%, rgba(0, 0, 0, 0.9) 0%, transparent 64%);
-  -webkit-mask-image: radial-gradient(circle at 50% 46%, rgba(0, 0, 0, 0.9) 0%, transparent 64%);
-  pointer-events: none;
-}
-
-/* Main centered stage — no boxy card, pure architectural space */
-.exovault-loader-stage {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: min(88vw, 380px);
-}
-
-/* Precision Vault Dial Emblem */
-.exovault-logo-stage {
-  position: relative;
-  width: 96px;
-  height: 96px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 1.75rem;
-}
-
-.exovault-logo-ring-outer {
-  position: absolute;
-  inset: 0;
-  will-change: transform;
-}
-
-.exovault-logo-ring-inner {
-  position: absolute;
-  inset: 11px;
-  will-change: transform;
-}
-
-.exovault-logo-core {
-  position: relative;
-  z-index: 2;
-  width: 52px;
-  height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 14px;
-  background: var(--loader-tile-bg);
-  border: 1px solid var(--loader-border);
-  box-shadow: var(--loader-tile-shadow);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-/* Editorial Brand Typography */
-.exovault-brand-name {
-  margin: 0;
-  font-size: 1.625rem;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
-  color: var(--loader-text, #f8fafc);
-}
-
-.exovault-brand-tagline {
-  margin: 0.5rem 0 2.25rem;
-  font-size: 0.8125rem;
-  font-weight: 400;
-  letter-spacing: 0.01em;
-  color: var(--loader-muted, #64748b);
-  text-align: center;
-}
-
-/* Razor-thin Progress Track */
-.exovault-progress-wrapper {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.exovault-progress-track {
-  position: relative;
-  width: 100%;
-  height: 2px;
-  border-radius: 9999px;
-  background: var(--loader-track, rgba(255, 255, 255, 0.08));
   overflow: hidden;
+  background: var(--bg-sidebar);
+}
+.is-opening .vault-loader-screen {
+  mask-image: radial-gradient(circle at center, transparent var(--hole), #000 calc(var(--hole) + 1px));
 }
 
-.exovault-progress-fill {
-  height: 100%;
-  border-radius: 9999px;
-  background: linear-gradient(90deg, var(--loader-primary, #10b981) 0%, var(--loader-accent, #34d399) 100%);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--loader-primary, #10b981) 45%, transparent);
-  will-change: width;
+.vault-loader-ring,
+.vault-loader-door {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--dial);
+  aspect-ratio: 1;
 }
+.vault-loader-ring { max-width: none; translate: -50% -50%; }
+/* The hinge sits on the door's left edge, not on the edge of the dial. */
+.vault-loader-door { translate: -50% -50%; transform-origin: 26% 50%; }
 
-.exovault-progress-meta {
+.vault-loader-body { fill: var(--text-on-dark); }
+.vault-loader-hole { fill: var(--bg-sidebar); }
+.vault-loader-ring line { stroke: var(--bg-sidebar); stroke-width: 3; opacity: 0.25; transition: opacity 0.2s; }
+.vault-loader-ring line.is-on { stroke: var(--accent); stroke-width: 5; opacity: 1; }
+.vault-loader-plate { fill: var(--accent); }
+.vault-loader-door line { stroke: #fff; stroke-width: 6; stroke-linecap: round; }
+.vault-loader-door g circle { fill: #fff; }
+
+.vault-loader-foot {
+  position: absolute;
+  inset: auto clamp(14px, 1.4vw, 26px) clamp(14px, 1.4vw, 26px);
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  min-height: 20px;
+  align-items: flex-end;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
-
-.exovault-status-message {
-  font-size: 0.75rem;
-  font-weight: 450;
-  color: var(--loader-muted, #94a3b8);
-  letter-spacing: 0.005em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.exovault-progress-percent {
-  font-size: 0.75rem;
-  font-weight: 500;
+.vault-loader-percent {
+  font-size: clamp(4rem, 11vw, 11rem);
+  font-weight: 600;
+  line-height: 0.8;
+  letter-spacing: -0.06em;
   font-variant-numeric: tabular-nums;
-  color: var(--loader-text, #cbd5e1);
-  letter-spacing: 0.02em;
-  flex-shrink: 0;
 }
 
-/* Graceful Error State */
-.exovault-loader-error {
-  margin-top: 1.5rem;
-  width: 100%;
-  padding: 0.85rem 1rem;
-  border-radius: 10px;
-  background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.22);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.65rem;
+.vault-loader-error {
+  position: absolute;
+  top: calc(50% + var(--dial) / 2 + 28px);
+  left: 50%;
+  width: min(88vw, 380px);
+  translate: -50% 0;
   text-align: center;
 }
-
-.exovault-loader-error-text {
-  margin: 0;
-  font-size: 0.78rem;
-  color: #fca5a5;
-  line-height: 1.45;
+.vault-loader-error button {
+  margin-top: 14px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--text-on-dark);
+  color: var(--bg-sidebar);
 }
 
-.exovault-loader-retry-btn {
-  padding: 0.42rem 0.95rem;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
-  color: #f8fafc;
-  font-size: 0.75rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease;
-}
-
-.exovault-loader-retry-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.24);
-}
-
-/* Responsive adjustments */
-@media (max-width: 480px) {
-  .exovault-logo-stage {
-    width: 84px;
-    height: 84px;
-    margin-bottom: 1.5rem;
-  }
-
-  .exovault-logo-core {
-    width: 46px;
-    height: 46px;
-    border-radius: 12px;
-  }
-
-  .exovault-brand-name {
-    font-size: 1.45rem;
-  }
-}
-
-/* Accessibility: respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  .exovault-loader-grid,
-  .exovault-logo-ring-outer,
-  .exovault-logo-ring-inner {
-    animation: none !important;
-    transition: none !important;
-  }
+  .is-opening .vault-loader-screen { mask-image: none; }
 }
