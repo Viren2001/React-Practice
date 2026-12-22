@@ -10,6 +10,7 @@ import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
+import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { PageRouteSkeleton } from "./components/Skeleton";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
@@ -668,6 +669,7 @@ const router = createBrowserRouter([
       },
       { path: "login", element: <Login /> },
       { path: "signup", element: <Signup /> },
+      { path: "*", element: <NotFound /> },
     ],
   },
 ]);

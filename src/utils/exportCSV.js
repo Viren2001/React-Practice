@@ -10,8 +10,9 @@ export function csvText(value) {
 export function exportToCSV(expenses, monthFilter) {
   if (!expenses || expenses.length === 0) return;
 
-  // Filter based on the selected month/period (if any)
-  const filtered = monthFilter && monthFilter !== "All"
+  // "All" means the whole ledger, the same as passing no period.
+  const isFullHistory = !monthFilter || monthFilter === "All";
+  const filtered = !isFullHistory
     ? expenses.filter((exp) => isDateInPeriod(exp.date, monthFilter))
     : expenses;
 
@@ -34,7 +35,7 @@ export function exportToCSV(expenses, monthFilter) {
     // 2. Add Month Headers for "All" export or when month changes
     if (expMonth !== currentMonth) {
       // If we are transitioning from one month to another, add subtotal for the previous month
-      if (currentMonth !== "" && !monthFilter) {
+      if (currentMonth !== "" && isFullHistory) {
         rows.push(["", "", "", "", ""]);
         rows.push([`"Month Subtotal (${currentMonth})"`, monthTotal.toFixed(2), "", "", ""]);
         rows.push(["", "", "", "", ""]);
@@ -59,7 +60,7 @@ export function exportToCSV(expenses, monthFilter) {
     overallTotal += amt;
 
     // If it's the very last item, add the final subtotal if we are in "All" mode
-    if (index === sorted.length - 1 && !monthFilter) {
+    if (index === sorted.length - 1 && isFullHistory) {
       rows.push(["", "", "", "", ""]);
       rows.push([`"Month Subtotal (${currentMonth})"`, monthTotal.toFixed(2), "", "", ""]);
     }
@@ -77,7 +78,7 @@ export function exportToCSV(expenses, monthFilter) {
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
   link.setAttribute("href", url);
-  link.setAttribute("download", `expenses_${monthFilter || "full_ledger"}.csv`);
+  link.setAttribute("download", `expenses_${isFullHistory ? "full_ledger" : monthFilter}.csv`);
   link.style.display = "none";
   document.body.appendChild(link);
   link.click();

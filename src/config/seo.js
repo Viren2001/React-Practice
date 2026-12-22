@@ -72,9 +72,11 @@ export function resolveSeo(pathname, isAuthenticated) {
     return { ...DASHBOARD_SEO, path: "/" };
   }
 
+  // Any other path renders the not-found page, which search engines should skip.
   const entry = ROUTE_SEO[path] || {
-    title: SITE_NAME,
+    title: "Page not found",
     description: DEFAULT_DESCRIPTION,
+    noindex: true,
   };
 
   return { ...entry, path };

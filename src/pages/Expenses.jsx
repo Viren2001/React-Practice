@@ -61,6 +61,7 @@ function Expenses({
   const [endDate, setEndDate] = useState("");
 
   const [confirmMode, setConfirmMode] = useState(null); // null | 'selected' | 'all'
+  const [expenseToDelete, setExpenseToDelete] = useState(null);
   const searchInputRef = useRef(null);
   const toast = useToast();
 
@@ -81,24 +82,25 @@ function Expenses({
         active?.tagName === "TEXTAREA" ||
         active?.tagName === "SELECT";
 
-      if (e.key === "n" && !e.ctrlKey && !e.metaKey && !e.altKey && !isInput && !editingExpense && !confirmMode) {
+      if (e.key === "n" && !e.ctrlKey && !e.metaKey && !e.altKey && !isInput && !editingExpense && !confirmMode && !expenseToDelete) {
         e.preventDefault();
         setShowForm(true);
         setTimeout(() => {
           document.getElementById("expense-name-input")?.focus();
         }, 80);
-      } else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !isInput && !editingExpense && !confirmMode) {
+      } else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !isInput && !editingExpense && !confirmMode && !expenseToDelete) {
         e.preventDefault();
         searchInputRef.current?.focus();
       } else if (e.key === "Escape") {
         setShowForm(false);
         setEditingExpense(null);
         setConfirmMode(null);
+        setExpenseToDelete(null);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [editingExpense, confirmMode]);
+  }, [editingExpense, confirmMode, expenseToDelete]);
 
   const filteredExpenses = expenses.filter((exp) => {
     const amt = Number(exp.amount);
@@ -149,6 +151,10 @@ function Expenses({
     return 0;
   });
 
+  // A selection made under other filters must never delete entries that are no longer shown.
+  const visibleIds = new Set(sortedExpenses.map((e) => e.id));
+  const visibleSelectedIds = selectedIds.filter((id) => visibleIds.has(id));
+
   const monthlyTotalForFiltered = filteredExpenses.reduce((total, exp) => total + Number(exp.amount), 0);
   const usedCategories = Array.from(new Set(expenses.map((exp) => exp.category))).filter(Boolean);
 
@@ -157,7 +163,7 @@ function Expenses({
   };
 
   const handleSelectAll = () => {
-    if (selectedIds.length === sortedExpenses.length && sortedExpenses.length > 0) {
+    if (visibleSelectedIds.length === sortedExpenses.length && sortedExpenses.length > 0) {
       setSelectedIds([]);
     } else {
       setSelectedIds(sortedExpenses.map((e) => e.id));
@@ -512,7 +518,7 @@ function Expenses({
               onClick={handleSelectAll}
               style={{ fontSize: "12px", padding: "6px 12px" }}
             >
-              {selectedIds.length === sortedExpenses.length ? "Deselect all" : "Select all"}
+              {visibleSelectedIds.length === sortedExpenses.length ? "Deselect all" : "Select all"}
             </button>
           )}
         </div>
@@ -536,7 +542,7 @@ function Expenses({
           />
         ) : (
           <>
-            <ul className="expense-list content-reveal" style={{ marginBottom: selectedIds.length > 0 ? "72px" : 0 }}>
+            <ul className="expense-list content-reveal" style={{ marginBottom: visibleSelectedIds.length > 0 ? "72px" : 0 }}>
               {sortedExpenses.map((exp) => {
                 const isSelected = selectedIds.includes(exp.id);
                 return (
@@ -603,7 +609,7 @@ function Expenses({
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(exp.id)}
+                          onClick={() => setExpenseToDelete(exp)}
                           className="btn-action delete"
                           aria-label={`Delete ${exp.name}`}
                           title="Delete"
@@ -618,7 +624,7 @@ function Expenses({
             </ul>
 
             <AnimatePresence>
-              {selectedIds.length > 0 && (
+              {visibleSelectedIds.length > 0 && (
                 <motion.div
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -641,7 +647,7 @@ function Expenses({
                   }}
                 >
                 <div style={{ fontWeight: 700, fontSize: "14px" }}>
-                  {selectedIds.length} selected
+                  {visibleSelectedIds.length} selected
                 </div>
                 <div style={{ display: "flex", gap: "8px" }}>
                   <button
@@ -680,16 +686,33 @@ function Expenses({
       />
 
       <ConfirmDialog
+        open={Boolean(expenseToDelete)}
+        title={`Delete "${expenseToDelete?.name ?? ""}"?`}
+        description={
+          expenseToDelete?.isRecurring
+            ? "A deleted recurring entry can be added again later. To stop it for good, edit it and turn off Repeat every month instead."
+            : "This transaction will be permanently removed from your ledger."
+        }
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          const target = expenseToDelete;
+          setExpenseToDelete(null);
+          await handleDelete(target.id);
+        }}
+        onCancel={() => setExpenseToDelete(null)}
+      />
+
+      <ConfirmDialog
         open={confirmMode === "selected"}
-        title={`Delete ${selectedIds.length} transactions?`}
+        title={`Delete ${visibleSelectedIds.length} transactions?`}
         description="These entries will be permanently removed from your ledger."
         confirmLabel="Delete selected"
         onConfirm={async () => {
-          const count = selectedIds.length;
+          const ids = visibleSelectedIds;
           setConfirmMode(null);
-          const ok = await deleteMultipleExpenses(selectedIds);
+          const ok = await deleteMultipleExpenses(ids);
           if (ok !== false) {
-            toast?.success(`Deleted ${count} transactions`);
+            toast?.success(`Deleted ${ids.length} transactions`);
             setSelectedIds([]);
           }
         }}
