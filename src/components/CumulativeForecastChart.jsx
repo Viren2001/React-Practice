@@ -10,7 +10,6 @@ import {
   ReferenceLine,
   CartesianGrid,
 } from "recharts";
-import { Activity } from "lucide-react";
 import EmptyState from "./EmptyState";
 import { ForecastChartSkeleton } from "./Skeleton";
 
@@ -55,7 +54,7 @@ function ForecastTooltip({ active, payload, label, currency }) {
         )}
         {row.budgetCeiling && (
           <div className="forecast-tooltip-row forecast-tooltip-divider">
-            <span>Budget Cap</span>
+            <span>Budget</span>
             <strong>
               {currency}
               {Number(row.budgetCeiling).toLocaleString(undefined, { maximumFractionDigits: 0 })}
@@ -76,37 +75,34 @@ export default function CumulativeForecastChart({
   isMonthly = true,
 }) {
   return (
-    <section className="card card-static forecast-chart-card" aria-label="Cumulative Burn vs AI Forecast">
+    <section className="card card-static forecast-chart-card" aria-label="Spending through the period">
       <div className="forecast-chart-header">
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Activity size={17} color="var(--primary)" aria-hidden="true" />
-            <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 700 }}>
-              {isMonthly ? "Cumulative Burn vs. AI Forecast" : `Cumulative Spend · ${periodLabel}`}
-            </h3>
-          </div>
-          <p style={{ margin: "3px 0 0 0", fontSize: "12.5px", color: "var(--text-muted)" }}>
+          <h3 className="ev-section-title">
+            {isMonthly ? "Where the month is heading" : `Spending through ${periodLabel}`}
+          </h3>
+          <p className="ev-section-sub">
             {isMonthly
-              ? "Actual trajectory, blended 7-day AI projection, and budget ceiling."
-              : "Cumulative expenditure curve for the selected timeframe."}
+              ? "What you have spent so far, the likely rest of the month at your recent pace, and your budget."
+              : "Your total, adding up day by day."}
           </p>
         </div>
 
         <div className="forecast-legend">
           <span className="forecast-legend-item">
             <span className="forecast-legend-swatch" style={{ background: "var(--primary)" }} />
-            Actual
+            Spent
           </span>
           {isMonthly && (
             <span className="forecast-legend-item">
               <span className="forecast-legend-swatch forecast-legend-dashed" />
-              AI Forecast
+              Estimate
             </span>
           )}
           {effectiveBudget > 0 && (
             <span className="forecast-legend-item">
               <span className="forecast-legend-swatch forecast-legend-cap" />
-              Cap
+              Budget
             </span>
           )}
         </div>
@@ -117,8 +113,8 @@ export default function CumulativeForecastChart({
       ) : data.length === 0 ? (
         <EmptyState
           type="dashboard"
-          title="No telemetry yet"
-          subtitle="Record expenses in this period to plot burn velocity and AI forecasts."
+          title="No chart yet"
+          subtitle="Add a few entries in this period and the line draws itself."
           hideAction
         />
       ) : (
@@ -145,7 +141,7 @@ export default function CumulativeForecastChart({
                 axisLine={false}
                 tickLine={false}
                 width={56}
-                tick={{ fill: "var(--text-muted)", fontSize: 11.5, fontFamily: "var(--font-mono)" }}
+                tick={{ fill: "var(--text-muted)", fontSize: 12, fontFamily: "var(--font-main)" }}
                 tickFormatter={(val) =>
                   val >= 1000 ? `${currency}${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}k` : `${currency}${val}`
                 }

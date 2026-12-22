@@ -1,5 +1,5 @@
 import React from "react";
-import { TrendingUp, TrendingDown, Minus, ShieldCheck, Activity, CalendarClock, Gauge } from "lucide-react";
+import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 import AnimatedCounter from "./AnimatedCounter";
 import { TelemetryStripSkeleton } from "./Skeleton";
 
@@ -89,7 +89,7 @@ export default function TelemetryStrip({
   const cards = [
     {
       key: "mtd",
-      label: isCurrentCalendarMonth ? "MTD Spend" : "Period Spend",
+      label: isCurrentCalendarMonth ? "Spent so far" : "Spent this period",
       value: periodTotal,
       decimals: 2,
       prefix: currency,
@@ -97,33 +97,30 @@ export default function TelemetryStrip({
       sub:
         effectiveBudget > 0 ? (
           <button type="button" className="telemetry-inline-action" onClick={onEditBudget}>
-            Cap: {currency}
-            {effectiveBudget.toLocaleString()}
+            Change budget
           </button>
         ) : (
           <button type="button" className="telemetry-inline-action" onClick={onEditBudget}>
-            + Set monthly cap
+            Set a monthly budget
           </button>
         ),
       sparkline: recent12,
       sparkColor: "var(--primary)",
-      icon: Activity,
     },
     {
       key: "burn",
-      label: "Daily Burn Rate",
+      label: "Average per day",
       value: dailyBurnRate,
       decimals: 2,
       prefix: currency,
       delta: <DeltaPill value={burnDeltaPct} />,
-      sub: <span>vs. prior period avg</span>,
+      sub: <span>Compared with last period</span>,
       sparkline: recent12.slice(-7),
       sparkColor: "var(--info)",
-      icon: TrendingUp,
     },
     {
       key: "eom",
-      label: isCurrentCalendarMonth ? "Projected EOM" : "Final Period Total",
+      label: isCurrentCalendarMonth ? "Month-end estimate" : "Period total",
       value: projectedEom,
       decimals: 0,
       prefix: currency,
@@ -132,20 +129,19 @@ export default function TelemetryStrip({
           <DeltaPill value={eomVarianceVsBudget} />
         ) : (
           <span className="telemetry-delta telemetry-delta-neutral font-mono-num">
-            {forecastConfidence}% conf.
+            {forecastConfidence}% sure
           </span>
         ),
       sub: (
         <span>
-          {isCurrentCalendarMonth ? `${forecastConfidence}% AI confidence` : "Closed period"}
+          {isCurrentCalendarMonth ? "If you keep this pace" : "This period is over"}
         </span>
       ),
       sparkline: null,
-      icon: CalendarClock,
     },
     {
       key: "safe",
-      label: isCurrentCalendarMonth ? "Safe-to-Spend / Day" : "Budget Headroom",
+      label: isCurrentCalendarMonth ? "Safe to spend per day" : "Left in budget",
       value: safeToSpendDaily !== null ? Math.abs(safeToSpendDaily) : 0,
       decimals: 0,
       prefix: safeToSpendDaily !== null && safeToSpendDaily < 0 ? `-${currency}` : currency,
@@ -153,9 +149,9 @@ export default function TelemetryStrip({
       delta: (
         <span className={`telemetry-delta telemetry-delta-${safeToSpendStatus === "healthy" ? "positive" : safeToSpendStatus === "exceeded" ? "negative" : "neutral"}`}>
           {safeToSpendDaily === null
-            ? "No cap"
+            ? "No budget"
             : safeToSpendStatus === "exceeded"
-            ? "Over cap"
+            ? "Over budget"
             : safeToSpendStatus === "caution"
             ? "Tight"
             : "Healthy"}
@@ -164,18 +160,17 @@ export default function TelemetryStrip({
       sub: (
         <span>
           {safeToSpendDaily === null
-            ? "Set a cap to track runway"
+            ? "Set a budget to see this"
             : safeToSpendDaily < 0
-            ? "Over target ceiling"
-            : "Remaining daily allowance"}
+            ? "You are past your budget"
+            : "Until the period ends"}
         </span>
       ),
       sparkline: null,
-      icon: ShieldCheck,
     },
     {
       key: "health",
-      label: "Health Index",
+      label: "Money health",
       value: healthScore,
       decimals: 0,
       suffix: "/100",
@@ -188,9 +183,8 @@ export default function TelemetryStrip({
           {healthScore === 0 ? "No data" : healthScore >= 80 ? "Strong" : healthScore >= 60 ? "Fair" : "At risk"}
         </span>
       ),
-      sub: <span>Adherence &amp; stability</span>,
+      sub: <span>Budget and steady spending</span>,
       sparkline: null,
-      icon: Gauge,
     },
   ];
 
@@ -198,51 +192,75 @@ export default function TelemetryStrip({
     return (
       <TelemetryStripSkeleton
         labels={[
-          { label: isCurrentCalendarMonth ? "MTD Spend" : "Period Spend", hasSpark: true },
-          { label: "Daily Burn Rate", hasSpark: true },
-          { label: isCurrentCalendarMonth ? "Projected EOM" : "Final Period Total", hasSpark: false },
-          { label: isCurrentCalendarMonth ? "Safe-to-Spend / Day" : "Budget Headroom", hasSpark: false },
-          { label: "Health Index", hasSpark: false },
+          { label: isCurrentCalendarMonth ? "Spent so far" : "Spent this period", hasSpark: true },
+          { label: "Average per day", hasSpark: true },
+          { label: isCurrentCalendarMonth ? "Month-end estimate" : "Period total", hasSpark: false },
+          { label: isCurrentCalendarMonth ? "Safe to spend per day" : "Left in budget", hasSpark: false },
+          { label: "Money health", hasSpark: false },
         ]}
       />
     );
   }
 
+  const [hero, ...rest] = cards;
+  const usedPct = effectiveBudget > 0 ? (periodTotal / effectiveBudget) * 100 : null;
+
+  const renderValue = (card) =>
+    card.isUnset ? (
+      <span className="ev-pulse-unset">—</span>
+    ) : (
+      <>
+        {card.prefix && <span className="telemetry-prefix">{card.prefix}</span>}
+        <AnimatedCounter value={card.value} fractionDigits={card.decimals} />
+        {card.suffix && <span className="telemetry-suffix">{card.suffix}</span>}
+      </>
+    );
+
   return (
-    <section
-      className="telemetry-strip content-reveal"
-      aria-label="Key financial telemetry"
-    >
-      {cards.map((card) => {
-        const Icon = card.icon;
-        return (
-          <div key={card.key} className="telemetry-card">
-            <div className="telemetry-card-top">
-              <span className="telemetry-label">
-                <Icon size={13} aria-hidden="true" />
-                <span>{card.label}</span>
-              </span>
+    <section className="ev-pulse content-reveal" aria-label="This period at a glance">
+      <div className="ev-pulse-hero">
+        <div className="ev-pulse-top">
+          <span className="ev-pulse-label">{hero.label}</span>
+          {hero.delta}
+        </div>
+        <div className="ev-pulse-value font-mono-num">{renderValue(hero)}</div>
+        {hero.sparkline && <MicroSparkline data={hero.sparkline} color="currentColor" width={220} height={56} />}
+        <div className="ev-pulse-budget">
+          {usedPct !== null && (
+            <div
+              className={`ev-pulse-track${usedPct >= 100 ? " is-over" : ""}`}
+              role="progressbar"
+              aria-label="Share of budget used"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.min(100, Math.round(usedPct))}
+            >
+              <i style={{ transform: `scaleX(${Math.min(1, usedPct / 100)})` }} />
+            </div>
+          )}
+          <div className="ev-pulse-meta">
+            <span className="font-mono-num">
+              {usedPct !== null
+                ? `${Math.round(usedPct)}% of ${currency}${effectiveBudget.toLocaleString()} budget`
+                : "No budget set yet"}
+            </span>
+            {hero.sub}
+          </div>
+        </div>
+      </div>
+
+      <div className="ev-pulse-grid">
+        {rest.map((card) => (
+          <div key={card.key} className="ev-pulse-cell">
+            <div className="ev-pulse-top">
+              <span className="ev-pulse-label">{card.label}</span>
               {card.delta}
             </div>
-
-            <div className="telemetry-value-row">
-              <div className="telemetry-value font-mono-num">
-                {card.isUnset ? (
-                  <span style={{ color: "var(--text-muted)" }}>—</span>
-                ) : (
-                  <>
-                    {card.prefix && <span className="telemetry-prefix">{card.prefix}</span>}
-                    <AnimatedCounter value={card.value} fractionDigits={card.decimals} />
-                    {card.suffix && <span className="telemetry-suffix">{card.suffix}</span>}
-                  </>
-                )}
-              </div>
-              {card.sparkline && <MicroSparkline data={card.sparkline} color={card.sparkColor} />}
-            </div>
-            <div className="telemetry-sub">{card.sub}</div>
+            <div className="ev-pulse-cell-value font-mono-num">{renderValue(card)}</div>
+            <div className="ev-pulse-sub">{card.sub}</div>
           </div>
-        );
-      })}
+        ))}
+      </div>
     </section>
   );
 }
