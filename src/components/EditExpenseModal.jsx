@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { X, AlertCircle } from "lucide-react";
+import { X, AlertCircle, RefreshCw } from "lucide-react";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import CustomDropdown from "./CustomDropdown";
 import ConfirmDialog from "./ConfirmDialog";
@@ -9,6 +9,7 @@ function EditExpenseModalContent({ expense, onSave, onClose, categories = [], de
   const [amount, setAmount] = useState(expense.amount || "");
   const [category, setCategory] = useState(expense.category || "Food");
   const [date, setDate] = useState(expense.date || "");
+  const [keepRepeating, setKeepRepeating] = useState(true);
   const [errors, setErrors] = useState({});
   const [categoryToDelete, setCategoryToDelete] = useState(null);
 
@@ -45,6 +46,8 @@ function EditExpenseModalContent({ expense, onSave, onClose, categories = [], de
       amount: parsedAmount,
       category,
       date,
+      // Stopping keeps this entry but adds no new copies from next month on.
+      ...(expense.isRecurring && !keepRepeating ? { isRecurring: false, recurringStopped: true } : {}),
     });
   };
 
@@ -150,6 +153,27 @@ function EditExpenseModalContent({ expense, onSave, onClose, categories = [], de
               </div>
             )}
           </div>
+
+          {expense.isRecurring && (
+            <div className="form-group">
+              <label htmlFor="edit-tx-repeat">Repeats</label>
+              <label htmlFor="edit-tx-repeat" className="repeat-toggle">
+                <input
+                  id="edit-tx-repeat"
+                  type="checkbox"
+                  checked={keepRepeating}
+                  onChange={(e) => setKeepRepeating(e.target.checked)}
+                />
+                <RefreshCw size={14} aria-hidden="true" />
+                <span>Repeat every month</span>
+              </label>
+              {!keepRepeating && (
+                <p className="repeat-toggle-hint">
+                  This entry stays in your ledger, but no new copies will be added after it.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="modal-actions">
             <button type="button" className="btn-secondary" onClick={onClose}>

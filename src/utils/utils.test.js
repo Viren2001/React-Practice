@@ -70,8 +70,36 @@ describe("getDueRecurringExpenses", () => {
     expect(due([rent("2026-01-05"), rent("2026-02-09", 100, { isRecurring: false })], "2026-02")).toEqual([]);
   });
 
+  it("fills in months that were skipped, oldest first", () => {
+    const result = due([rent("2026-01-05")], "2026-04");
+    expect(result.map((e) => e.date)).toEqual(["2026-02-05", "2026-03-05", "2026-04-05"]);
+  });
+
+  it("fills in at most 12 missed months", () => {
+    const result = due([rent("2024-01-05")], "2026-04");
+    expect(result).toHaveLength(12);
+    expect(result[0].date).toBe("2025-05-05");
+  });
+
+  it("does not fill in months before a back-dated entry was saved", () => {
+    const saved = new Date(2026, 3, 2).getTime(); // 2 Apr 2026
+    const result = due([rent("2026-01-05", 100, { createdAt: saved })], "2026-05");
+    expect(result.map((e) => e.date)).toEqual(["2026-04-05", "2026-05-05"]);
+  });
+
+  it("stops a series once its latest entry was stopped", () => {
+    const stopped = rent("2026-02-05", 100, { isRecurring: false, recurringStopped: true });
+    expect(due([rent("2026-01-05"), stopped], "2026-04")).toEqual([]);
+  });
+
+  it("stops only the entry that was stopped when two share a name", () => {
+    const stopped = rent("2026-01-20", 300, { isRecurring: false, recurringStopped: true });
+    const result = due([rent("2026-01-05", 100), stopped], "2026-02");
+    expect(result.map((e) => e.amount)).toEqual([100]);
+  });
+
   it("gives the same ID in every tab, and a new one each month", () => {
-    const id = (month) => getDueRecurringExpenses([rent("2026-01-05")], "u1", month)[0].id;
+    const id = (month) => getDueRecurringExpenses([rent("2026-01-05")], "u1", month).at(-1).id;
     expect(id("2026-02")).toBe(id("2026-02"));
     expect(id("2026-02")).not.toBe(id("2026-03"));
   });

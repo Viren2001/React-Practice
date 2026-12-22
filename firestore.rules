@@ -37,9 +37,12 @@ service cloud.firestore {
         && request.resource.data.get('recurringDay', 1) is int;
 
       // userId and createdAt are not in this list, so they can never change.
+      // Repeating can only be stopped, never switched on by an edit.
       allow update: if isOwner(resource.data.userId)
         && hasValidExpense()
-        && changedKeys().hasOnly(['name', 'amount', 'category', 'date', 'updatedAt']);
+        && changedKeys().hasOnly(['name', 'amount', 'category', 'date', 'updatedAt', 'isRecurring', 'recurringStopped'])
+        && (!('isRecurring' in changedKeys()) || request.resource.data.isRecurring == false)
+        && (!('recurringStopped' in changedKeys()) || request.resource.data.recurringStopped == true);
     }
 
     match /settings/{settingId} {
