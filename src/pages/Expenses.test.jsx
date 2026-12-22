@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import Expenses from "./Expenses";
 import EditExpenseModal from "../components/EditExpenseModal";
 
@@ -8,12 +9,13 @@ const expenses = [
   { id: "b", name: "Train", amount: 9, category: "Transport", date: "2026-12-04" },
 ];
 
-function renderLedger(props = {}) {
+function renderLedger(props = {}, initialUrl = "/expenses") {
   const handlers = {
     deleteExpense: vi.fn().mockResolvedValue(true),
     deleteMultipleExpenses: vi.fn().mockResolvedValue(true),
   };
   const view = render(
+    <MemoryRouter initialEntries={[initialUrl]}>
     <Expenses
       expenses={expenses}
       categories={["Food", "Transport"]}
@@ -27,6 +29,7 @@ function renderLedger(props = {}) {
       {...handlers}
       {...props}
     />
+    </MemoryRouter>
   );
   return { ...view, ...handlers };
 }
@@ -38,6 +41,7 @@ describe("Expenses ledger", () => {
 
     // Narrow the ledger to December: Coffee (November) is still selected but no longer shown.
     rerender(
+      <MemoryRouter>
       <Expenses
         expenses={expenses}
         categories={["Food", "Transport"]}
@@ -47,6 +51,7 @@ describe("Expenses ledger", () => {
         setMonth={vi.fn()}
         deleteMultipleExpenses={deleteMultipleExpenses}
       />
+      </MemoryRouter>
     );
 
     expect(screen.getByText("1 selected")).toBeInTheDocument();
@@ -63,6 +68,36 @@ describe("Expenses ledger", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() => expect(deleteExpense).toHaveBeenCalledWith("a"));
+  });
+});
+
+describe("Expenses ledger income", () => {
+  const incomes = [{ id: "i1", name: "Salary", amount: 5000, category: "Salary", date: "2026-12-01", type: "income" }];
+
+  it("switches to the income list and shows income with a plus sign", () => {
+    renderLedger({ incomes, incomeCategories: ["Salary", "Other income"] });
+    expect(screen.queryByText("Salary", { selector: ".expense-item-name" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /Income/ }));
+    expect(screen.getByText("Salary", { selector: ".expense-item-name" })).toBeInTheDocument();
+    expect(screen.getByText(/\+₹/)).toBeInTheDocument();
+    expect(screen.queryByText("Coffee")).not.toBeInTheDocument();
+  });
+
+  it("opens the income form from a ?new=income link", () => {
+    renderLedger({ incomes, incomeCategories: ["Salary", "Other income"] }, "/expenses?new=income");
+    expect(screen.getByRole("heading", { name: "New income" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Income source")).toBeInTheDocument();
+  });
+
+  it("finds entries by category and amount, not only by name", async () => {
+    renderLedger();
+    fireEvent.change(screen.getByLabelText(/Search transactions/), { target: { value: "transport" } });
+    await waitFor(() => expect(screen.queryByText("Coffee")).not.toBeInTheDocument());
+    expect(screen.getByText("Train")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Search transactions/), { target: { value: "4" } });
+    await waitFor(() => expect(screen.getByText("Coffee")).toBeInTheDocument());
   });
 });
 

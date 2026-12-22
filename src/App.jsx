@@ -4,6 +4,8 @@ import ExoVaultLoader from "./components/ExoVaultLoader";
 import Sidebar from "./components/Sidebar";
 import AIAssistant from "./components/AIAssistant";
 import RouteSeo from "./components/RouteSeo";
+import VerifyEmailBanner from "./components/VerifyEmailBanner";
+import OnboardingWizard from "./components/OnboardingWizard";
 import Dashboard from "./pages/Dashboard";
 import Expenses from "./pages/Expenses";
 import Reports from "./pages/Reports";
@@ -34,6 +36,7 @@ import AnimatedPage from "./components/AnimatedPage";
 import { readCachedSettings, writeCachedSettings, clearCachedSettings } from "./utils/dataCache";
 import { getLocalMonth } from "./utils/dateUtils";
 import { getDueRecurringExpenses } from "./utils/recurring";
+import { INCOME_CATEGORIES, isIncome } from "./utils/transactionTypes";
 import "./App.css";
 import "./styles/Auth.css";
 import "./styles/app-shell.css";
@@ -72,10 +75,15 @@ function AppLayout() {
   const effectiveUid = currentUser?.uid || (authLoading ? authHint?.uid : null);
   const initialCachedSettings = useMemo(() => readCachedSettings(effectiveUid), [effectiveUid]);
 
-  const [expenses, setExpenses] = useState([]);
+  // Every entry, spending and income alike, as Firestore holds them.
+  const [transactions, setTransactions] = useState([]);
+  const expenses = useMemo(() => transactions.filter((t) => !isIncome(t)), [transactions]);
+  const incomes = useMemo(() => transactions.filter(isIncome), [transactions]);
   const [isExpensesLoaded, setIsExpensesLoaded] = useState(false);
   const [isServerSynced, setIsServerSynced] = useState(false);
   const [isSettingsLoaded, setIsSettingsLoaded] = useState(false);
+  // Whether the server (not just the offline cache) has confirmed if a settings document exists.
+  const [settingsServerState, setSettingsServerState] = useState("unknown"); // unknown | exists | missing
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState("");
   const [syncNonce, setSyncNonce] = useState(0);
@@ -109,8 +117,9 @@ function AppLayout() {
       setCategoryBudgets({});
       setCurrency("₹");
       setAlertThreshold(80);
-      setExpenses([]);
+      setTransactions([]);
       setIsExpensesLoaded(false);
+      setSettingsServerState("unknown");
       setIsServerSynced(false);
       setIsSettingsLoaded(false);
       setIsSyncing(false);
@@ -142,8 +151,12 @@ function AppLayout() {
 
     const unsubscribe = onSnapshot(
       q,
+      { includeMetadataChanges: true },
       async (snapshot) => {
         setSyncError("");
+        if (!snapshot.metadata.fromCache) {
+          setSettingsServerState(snapshot.empty ? "missing" : "exists");
+        }
         if (!snapshot.empty) {
           const docSnap = snapshot.docs[0];
           const docRef = doc(db, "settings", docSnap.id);
@@ -378,7 +391,7 @@ function AppLayout() {
           }))
           .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
-        setExpenses(expensesData);
+        setTransactions(expensesData);
         setIsExpensesLoaded(true);
         setIsSyncing(false);
       },
@@ -419,10 +432,10 @@ function AppLayout() {
   // Adds this month's recurring expenses once per session. Waits for server data, because a
   // stale offline cache could be missing entries another device has already created.
   useEffect(() => {
-    if (!currentUser || !isServerSynced || expenses.length === 0 || hasCheckedRecurringRef.current) return;
+    if (!currentUser || !isServerSynced || transactions.length === 0 || hasCheckedRecurringRef.current) return;
     hasCheckedRecurringRef.current = true;
 
-    getDueRecurringExpenses(expenses, currentUser.uid).forEach(({ id, data }) => {
+    getDueRecurringExpenses(transactions, currentUser.uid).forEach(({ id, data }) => {
       // The ID is the same in every tab and device, so simultaneous runs cannot duplicate it.
       setDoc(doc(db, "expenses", id), {
         ...data,
@@ -433,7 +446,7 @@ function AppLayout() {
         console.warn("Recurring expense was not added:", error);
       });
     });
-  }, [expenses, currentUser, isServerSynced]);
+  }, [transactions, currentUser, isServerSynced]);
 
   const editExpense = useCallback(
     async (id, updatedData) => {
@@ -501,6 +514,85 @@ function AppLayout() {
     }
   }, [currentUser, toast]);
 
+  const [hasFinishedOnboarding, setHasFinishedOnboarding] = useState(false);
+
+  /**
+   * Saves many entries at once (CSV import). Expense categories that do not exist yet are added
+   * to the user's list first. Returns the number saved, or false if nothing could be saved.
+   */
+  const importTransactions = useCallback(
+    async (entries, newCategories = []) => {
+      if (!currentUser || entries.length === 0) return false;
+
+      try {
+        const toAdd = newCategories.filter((cat) => !categories.includes(cat));
+        if (toAdd.length > 0) {
+          const updatedCategories = [...categories, ...toAdd];
+          await upsertSettingsFields({ categories: updatedCategories });
+          setCategories(updatedCategories);
+        }
+
+        const now = Date.now();
+        for (let i = 0; i < entries.length; i += MAX_BATCH_SIZE) {
+          const batch = writeBatch(db);
+          entries.slice(i, i + MAX_BATCH_SIZE).forEach((entry, index) => {
+            const ref = doc(collection(db, "expenses"));
+            batch.set(ref, {
+              ...entry,
+              userId: currentUser.uid,
+              // Keeps the file's order when entries share a date.
+              createdAt: now + i + index,
+            });
+          });
+          await batch.commit();
+        }
+        return entries.length;
+      } catch (error) {
+        console.error("Error importing transactions:", error);
+        toast?.error("Import did not finish. Anything already listed was saved.");
+        return false;
+      }
+    },
+    [currentUser, categories, upsertSettingsFields, toast]
+  );
+
+  /** Removes every document the user owns. Used when the account is deleted. */
+  const deleteAccountData = useCallback(async () => {
+    if (!currentUser) return;
+    // The account is going away: an empty account must not open the new-user setup meanwhile.
+    setHasFinishedOnboarding(true);
+    const owned = (name) => getDocs(query(collection(db, name), where("userId", "==", currentUser.uid)));
+    const [transactionSnap, settingsSnap] = await Promise.all([owned("expenses"), owned("settings")]);
+    await deleteInBatches([...transactionSnap.docs, ...settingsSnap.docs].map((d) => d.ref));
+    clearCachedSettings(currentUser.uid);
+  }, [currentUser]);
+
+  // New accounts get a short setup. Waits for the server, so an existing user on a new device
+  // (whose offline cache starts empty) never sees it, and skips anyone who already has entries.
+  const shouldShowOnboarding =
+    Boolean(currentUser) &&
+    !hasFinishedOnboarding &&
+    !syncError &&
+    settingsServerState === "missing" &&
+    isServerSynced &&
+    transactions.length === 0;
+
+  const finishOnboarding = useCallback(
+    async (choices) => {
+      const ok = await saveSettings({
+        monthlyBudget: choices.monthlyBudget,
+        currency: choices.currency,
+        categories: choices.categories,
+        categoryBudgets: {},
+        alertThreshold: 80,
+      });
+      if (ok) setHasFinishedOnboarding(true);
+      else toast?.error("Could not save your setup. Please try again.");
+      return ok;
+    },
+    [saveSettings, toast]
+  );
+
   // The page appears as the loader's door opens, slightly before the loader itself is gone.
   const [isAppVisible, setIsAppVisible] = useState(false);
   const [isLoaderDone, setIsLoaderDone] = useState(false);
@@ -509,6 +601,10 @@ function AppLayout() {
     () => ({
       isAppVisible,
       expenses,
+      incomes,
+      incomeCategories: INCOME_CATEGORIES,
+      importTransactions,
+      deleteAccountData,
       isExpensesLoaded,
       isSettingsLoaded,
       isSyncing,
@@ -537,6 +633,9 @@ function AppLayout() {
     }),
     [
       expenses,
+      incomes,
+      importTransactions,
+      deleteAccountData,
       isExpensesLoaded,
       isSettingsLoaded,
       isSyncing,
@@ -597,10 +696,19 @@ function AppLayout() {
         )}
 
         <main className={showAppShell ? "main-content" : ""}>
+          {showAppShell && currentUser && <VerifyEmailBanner />}
           <AnimatedPage>
             <Outlet context={outletContext} />
           </AnimatedPage>
         </main>
+
+        {isAppVisible && shouldShowOnboarding && (
+          <OnboardingWizard
+            email={currentUser.email || ""}
+            defaultCategories={DEFAULT_CATEGORIES}
+            onFinish={finishOnboarding}
+          />
+        )}
       </div>
     </>
   );

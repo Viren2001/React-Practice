@@ -37,6 +37,11 @@ import {
   Wrench,
   Fuel,
   Film,
+  Banknote,
+  Laptop,
+  TrendingUp,
+  KeyRound,
+  RotateCcw,
 } from 'lucide-react';
 
 export const CategoryIcons = {
@@ -51,6 +56,15 @@ export const CategoryIcons = {
   Bills: <CreditCard size={18} />,
   Health: <HeartPulse size={18} />,
   Education: <BookOpen size={18} />,
+  // Income categories
+  Salary: <Banknote size={18} />,
+  Freelance: <Laptop size={18} />,
+  Business: <Building2 size={18} />,
+  Investments: <TrendingUp size={18} />,
+  Rental: <KeyRound size={18} />,
+  Gifts: <Gift size={18} />,
+  Refunds: <RotateCcw size={18} />,
+  "Other income": <PiggyBank size={18} />,
 };
 
 // Keyword → icon mapping for custom category auto-detection

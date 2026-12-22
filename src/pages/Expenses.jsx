@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { DURATION, EASE, collapseDrawer } from "../utils/motionPresets";
 import PageHeader from "../components/PageHeader";
@@ -25,11 +26,18 @@ import {
   Activity,
   Check,
   AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
 } from "lucide-react";
 import { exportToCSV } from "../utils/exportCSV";
+import { INCOME_TYPE } from "../utils/transactionTypes";
+
+const SPENDING = "expense";
 
 function Expenses({
   expenses = [],
+  incomes = [],
+  incomeCategories = [],
   isExpensesLoaded = true,
   syncError = "",
   retrySync,
@@ -47,12 +55,18 @@ function Expenses({
   setMonth,
   currency = "₹",
 }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Which list is on screen: spending or income. A ?new=income link opens straight onto income.
+  const [kind, setKind] = useState(() => (searchParams.get("new") === INCOME_TYPE ? INCOME_TYPE : SPENDING));
+  const isIncomeView = kind === INCOME_TYPE;
+  const entries = isIncomeView ? incomes : expenses;
+  const entryCategories = isIncomeView ? incomeCategories : categories;
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sortBy, setSortBy] = useState("date-desc");
   const [selectedIds, setSelectedIds] = useState([]);
   const [editingExpense, setEditingExpense] = useState(null);
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(() => searchParams.has("new"));
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   const [minAmount, setMinAmount] = useState("");
@@ -64,6 +78,22 @@ function Expenses({
   const [expenseToDelete, setExpenseToDelete] = useState(null);
   const searchInputRef = useRef(null);
   const toast = useToast();
+
+  // A ?new= link has done its job once the form is open; drop it so a refresh does not reopen it.
+  useEffect(() => {
+    if (!searchParams.has("new")) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("new");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  const switchKind = (nextKind) => {
+    if (nextKind === kind) return;
+    setKind(nextKind);
+    setCategory("All");
+    setSelectedIds([]);
+    setEditingExpense(null);
+  };
 
   // Debounce search input (200ms)
   useEffect(() => {
@@ -102,14 +132,19 @@ function Expenses({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [editingExpense, confirmMode, expenseToDelete]);
 
-  const filteredExpenses = expenses.filter((exp) => {
+  const searchTerm = debouncedSearch.toLowerCase();
+  const filteredExpenses = entries.filter((exp) => {
     const amt = Number(exp.amount);
     const expDate = exp.date;
 
     const matchesMonth = isDateInPeriod(expDate, month);
     const matchesCategory = category === "All" || exp.category === category;
+    // Matches the name, the category, or the amount as typed (e.g. "450" or "450.5").
     const matchesSearch =
-      !debouncedSearch || exp.name?.toLowerCase().includes(debouncedSearch.toLowerCase());
+      !searchTerm ||
+      exp.name?.toLowerCase().includes(searchTerm) ||
+      exp.category?.toLowerCase().includes(searchTerm) ||
+      String(exp.amount ?? "").includes(searchTerm);
 
     const matchesMinAmount = minAmount === "" || amt >= Number(minAmount);
     const matchesMaxAmount = maxAmount === "" || amt <= Number(maxAmount);
@@ -156,7 +191,7 @@ function Expenses({
   const visibleSelectedIds = selectedIds.filter((id) => visibleIds.has(id));
 
   const monthlyTotalForFiltered = filteredExpenses.reduce((total, exp) => total + Number(exp.amount), 0);
-  const usedCategories = Array.from(new Set(expenses.map((exp) => exp.category))).filter(Boolean);
+  const usedCategories = Array.from(new Set(entries.map((exp) => exp.category))).filter(Boolean);
 
   const handleToggleSelection = (id) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
@@ -173,7 +208,7 @@ function Expenses({
   const handleAdd = async (expense) => {
     const ok = await addExpense(expense);
     if (ok !== false) {
-      toast?.success("Transaction added");
+      toast?.success(isIncomeView ? "Income added" : "Transaction added");
       setShowForm(false);
     }
   };
@@ -208,13 +243,13 @@ function Expenses({
       <PageHeader
         eyebrow="Ledger"
         title="Transactions"
-        subtitle="Log purchases, filter by date or price range, and export clean CSV snapshots."
+        subtitle="Log spending and income, filter by date or amount, and export clean CSV snapshots."
         actions={
           <>
             <button
               type="button"
               onClick={() => {
-                if (expenses.length === 0) {
+                if (expenses.length + incomes.length === 0) {
                   toast?.warning("No transactions to delete");
                   return;
                 }
@@ -224,7 +259,7 @@ function Expenses({
               style={{ color: "var(--danger)" }}
               title="Clear all transactions"
               aria-label="Clear all transactions"
-              disabled={expenses.length === 0}
+              disabled={expenses.length + incomes.length === 0}
             >
               <Trash2 size={18} />
             </button>
@@ -250,13 +285,38 @@ function Expenses({
               ) : (
                 <>
                   <Plus size={16} aria-hidden="true" />
-                  <span>Add transaction</span>
+                  <span>{isIncomeView ? "Add income" : "Add transaction"}</span>
                 </>
               )}
             </button>
           </>
         }
       />
+
+      <div className="ledger-kind-switch" role="tablist" aria-label="Show spending or income">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!isIncomeView}
+          className={!isIncomeView ? "active" : ""}
+          onClick={() => switchKind(SPENDING)}
+        >
+          <ArrowUpRight size={15} aria-hidden="true" />
+          <span>Spending</span>
+          <span className="ledger-kind-count font-mono-num">{expenses.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isIncomeView}
+          className={isIncomeView ? "active" : ""}
+          onClick={() => switchKind(INCOME_TYPE)}
+        >
+          <ArrowDownLeft size={15} aria-hidden="true" />
+          <span>Income</span>
+          <span className="ledger-kind-count font-mono-num">{incomes.length}</span>
+        </button>
+      </div>
 
       <div className="keyboard-hint" style={{ marginBottom: "16px" }}>
         <span>Shortcuts:</span>
@@ -297,11 +357,15 @@ function Expenses({
           >
             <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
               <Plus size={18} color="var(--primary)" aria-hidden="true" />
-              <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>New transaction</h2>
+              <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>
+                {isIncomeView ? "New income" : "New transaction"}
+              </h2>
             </div>
             <ExpenseForm
+              key={kind}
+              kind={kind}
               addExpense={handleAdd}
-              categories={categories}
+              categories={entryCategories}
               addCategory={addCategory}
               deleteCategory={deleteCategory}
             />
@@ -441,8 +505,8 @@ function Expenses({
           <input
             ref={searchInputRef}
             type="text"
-            aria-label="Search transactions by name"
-            placeholder="Search transactions by merchant or note..."
+            aria-label="Search transactions by name, category or amount"
+            placeholder={isIncomeView ? "Search source, category, amount" : "Search name, category, amount"}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             style={{ paddingLeft: "42px", paddingRight: searchInput ? "48px" : "14px" }}
@@ -492,7 +556,9 @@ function Expenses({
           )}
         </div>
         <div className="font-mono-num" style={{ fontSize: "22px", fontWeight: 700, color: "var(--primary)", display: "flex", alignItems: "center", gap: "8px" }}>
-          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-main)", fontWeight: 700 }}>TOTAL</span>
+          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-main)", fontWeight: 700 }}>
+            {isIncomeView ? "RECEIVED" : "TOTAL"}
+          </span>
           {!isExpensesLoaded ? (
             <Skeleton variant="text" width={96} height={24} />
           ) : (
@@ -528,16 +594,24 @@ function Expenses({
         ) : sortedExpenses.length === 0 ? (
           <EmptyState
             type="search"
-            title={debouncedSearch ? "No matching transactions" : "No entries for this period"}
+            title={
+              debouncedSearch
+                ? "No matching transactions"
+                : isIncomeView
+                  ? "No income for this period"
+                  : "No entries for this period"
+            }
             subtitle={
               debouncedSearch
                 ? `Nothing matched "${debouncedSearch}". Try a different keyword or reset filters.`
-                : "Add an expense or switch the selected month to view earlier entries."
+                : isIncomeView
+                  ? "Add your salary or any money you received to see what you save each month."
+                  : "Add an expense or switch the selected month to view earlier entries."
             }
             action={
               debouncedSearch
                 ? { label: "Reset filters", onClick: resetFilters }
-                : { label: "Add transaction", onClick: () => setShowForm(true) }
+                : { label: isIncomeView ? "Add income" : "Add transaction", onClick: () => setShowForm(true) }
             }
           />
         ) : (
@@ -569,7 +643,7 @@ function Expenses({
                       </div>
 
                       <div className="expense-item-info">
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <div className="expense-item-title-row">
                           <span className="expense-item-name">{exp.name}</span>
                           {exp.isRecurring && (
                             <span className="recurring-badge">
@@ -590,7 +664,8 @@ function Expenses({
                     </div>
 
                     <div className="expense-item-right">
-                      <div className="expense-item-amount">
+                      <div className={`expense-item-amount${isIncomeView ? " is-income" : ""}`}>
+                        {isIncomeView ? "+" : ""}
                         {currency}
                         {Number(exp.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </div>
@@ -681,8 +756,8 @@ function Expenses({
         expense={editingExpense}
         onSave={handleEdit}
         onClose={() => setEditingExpense(null)}
-        categories={categories}
-        deleteCategory={deleteCategory}
+        categories={entryCategories}
+        deleteCategory={isIncomeView ? undefined : deleteCategory}
       />
 
       <ConfirmDialog
@@ -722,7 +797,7 @@ function Expenses({
       <ConfirmDialog
         open={confirmMode === "all"}
         title="Delete all transactions?"
-        description="This permanently removes every transaction across all months in your account. This action cannot be undone."
+        description="This permanently removes every spending and income entry across all months in your account. This action cannot be undone."
         confirmLabel="Delete everything"
         onConfirm={async () => {
           setConfirmMode(null);

@@ -16,6 +16,7 @@ import CumulativeForecastChart from "../components/CumulativeForecastChart";
 import ExecutiveBriefCard from "../components/ExecutiveBriefCard";
 import CategoryVarianceMatrix from "../components/CategoryVarianceMatrix";
 import MoneyAnalyzer from "../components/MoneyAnalyzer";
+import CashFlowCard from "../components/CashFlowCard";
 import { computeIntelligenceMetrics } from "../utils/intelligenceEngine";
 import { exportToCSV } from "../utils/exportCSV";
 import { isDateInPeriod, formatPeriodLabel, parseLocalDate } from "../utils/dateUtils";
@@ -31,6 +32,7 @@ import {
 
 function Dashboard({
   expenses = [],
+  incomes = [],
   isExpensesLoaded = true,
   syncError = "",
   retrySync,
@@ -260,6 +262,15 @@ function Dashboard({
           </motion.div>
         )}
       </AnimatePresence>
+
+      <CashFlowCard
+        expenses={expenses}
+        incomes={incomes}
+        month={month}
+        periodLabel={periodLabel}
+        currency={currency}
+        isLoaded={isExpensesLoaded}
+      />
 
       {/* Main 65% / 35% Analytical Grid: Cumulative Forecast + AI Executive Brief */}
       <div className="dashboard-intel-grid">

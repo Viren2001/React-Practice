@@ -1,300 +1,418 @@
-// import React, { useState } from "react";
-// import { motion, AnimatePresence } from "framer-motion";
-// import { 
-//   Sparkles, Wallet, PieChart, Landmark, Settings, ArrowRight, ArrowLeft, Check, 
-//   Rocket, Coins, ShieldAlert, Award, Star, Activity, ListOrdered, Keyboard, Bot
-// } from "lucide-react";
-// import { getCategoryIcon } from "../utils/categoryIcons";
-// import "../styles/OnboardingWizard.css";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Loader2,
+  Plus,
+  X,
+  Wallet,
+  PieChart,
+  RefreshCw,
+  Sparkles,
+  PartyPopper,
+} from "lucide-react";
+import { getCategoryIcon } from "../utils/categoryIcons";
+import { DURATION, EASE } from "../utils/motionPresets";
+import "../styles/Onboarding.css";
 
-// const steps = [
-//   { id: 1, title: "Welcome to ExoVault", subtitle: "Your smart personal finance command center." },
-//   { id: 2, title: "Configure Vault", subtitle: "Set up your default preferences and budget." },
-//   { id: 3, title: "Explore ExoVault Pages", subtitle: "Take a quick tour of our core workspaces." },
-//   { id: 4, title: "Ready for Lift-off!", subtitle: "Your financial vault is ready to go." }
-// ];
+const CURRENCIES = [
+  { symbol: "₹", code: "INR" },
+  { symbol: "$", code: "USD" },
+  { symbol: "€", code: "EUR" },
+  { symbol: "£", code: "GBP" },
+  { symbol: "¥", code: "JPY" },
+];
 
-// const tourPages = [
-//   {
-//     id: "dashboard",
-//     name: "Dashboard",
-//     icon: <Sparkles size={16} />,
-//     desc: "Your primary command center. View real-time cashflow trends, budget pacing meters, top spending categories, and receive AI-generated smart insights regarding your spending habits.",
-//     previewText: "📊 Real-time charts + 🧠 AI Insights Engine"
-//   },
-//   {
-//     id: "expenses",
-//     name: "Ledger (Transactions)",
-//     icon: <Wallet size={16} />,
-//     desc: "The central ledger where you add, edit, and search expenses. Features advanced filtering, exporting data to CSV, bulk item deletions, and automated recurring expense scheduling.",
-//     previewText: "📝 Central Ledger & Quick Add Shortcuts"
-//   },
-//   {
-//     id: "reports",
-//     name: "Analysis Studio",
-//     icon: <PieChart size={16} />,
-//     desc: "Dive deep into your financial distribution. Interactive charts like the Radar spend map and Category comparison bars help you identify where every rupee goes.",
-//     previewText: "📈 Category Breakdowns & Radar Charting"
-//   },
-//   {
-//     id: "settings",
-//     name: "Preferences (Settings)",
-//     icon: <Settings size={16} />,
-//     desc: "Fine-tune your ExoVault experience. Create custom categories, specify category-level budget restrictions, customize currency symbol, and configure budget notification thresholds.",
-//     previewText: "⚙️ Custom Categories & Threshold Alerts"
-//   }
-// ];
+const STEPS = ["Welcome", "Money", "Categories", "Done"];
+const MAX_CUSTOM_CATEGORIES = 12;
+const MAX_CATEGORY_LENGTH = 32;
 
-// export default function OnboardingWizard({ onComplete }) {
-//   const [currentStep, setCurrentStep] = useState(1);
-//   const [currency, setCurrency] = useState("₹");
-//   const [budget, setBudget] = useState("30000");
-  
-//   const defaultCategories = ["Food", "Transport", "Shopping", "Bills", "Entertainment", "Health", "Education", "Housing", "Work", "Other"];
-//   const [selectedCategories, setSelectedCategories] = useState(defaultCategories);
-//   const [tourTab, setTourTab] = useState("dashboard");
+const HIGHLIGHTS = [
+  { icon: <Wallet size={18} />, title: "Track every expense", text: "Log spending and income in seconds, on any device." },
+  { icon: <PieChart size={18} />, title: "See where it goes", text: "Charts and category breakdowns for any month or year." },
+  { icon: <RefreshCw size={18} />, title: "Bills on autopilot", text: "Mark rent or subscriptions as monthly and they add themselves." },
+];
 
-//   const toggleCategory = (cat) => {
-//     setSelectedCategories(prev => 
-//       prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat]
-//     );
-//   };
+/**
+ * First-run setup for a brand-new account: currency, monthly budget and extra categories.
+ * Every choice can be changed later in Settings, so each step can be skipped.
+ */
+export default function OnboardingWizard({ email = "", defaultCategories = [], onFinish }) {
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0);
+  const [currency, setCurrency] = useState("₹");
+  const [budget, setBudget] = useState("");
+  const [budgetError, setBudgetError] = useState("");
+  const [customCategories, setCustomCategories] = useState([]);
+  const [newCategory, setNewCategory] = useState("");
+  const [categoryError, setCategoryError] = useState("");
+  const [savingAction, setSavingAction] = useState(null); // null | "skip" | "expense" | "dashboard"
+  const headingRef = useRef(null);
 
-//   const handleNext = () => {
-//     if (currentStep < 4) {
-//       setCurrentStep(prev => prev + 1);
-//     } else {
-//       onComplete({
-//         currency,
-//         budget: Number(budget),
-//         categories: selectedCategories
-//       });
-//     }
-//   };
+  // "asha.verma@…" greets "Asha"; anything without letters gets no name rather than a strange one.
+  const localPart = email.split("@")[0].split(/[._+\-\d]/).find(Boolean) || "";
+  const firstName = localPart ? localPart.charAt(0).toUpperCase() + localPart.slice(1).toLowerCase() : "";
 
-//   const handleBack = () => {
-//     if (currentStep > 1) {
-//       setCurrentStep(prev => prev - 1);
-//     }
-//   };
+  // Move focus to each step's heading so keyboard and screen-reader users follow along.
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [step]);
 
-//   return (
-//     <div className="onboarding-overlay">
-//       <motion.div 
-//         className="onboarding-card"
-//         initial={{ opacity: 0, scale: 0.9, y: 20 }}
-//         animate={{ opacity: 1, scale: 1, y: 0 }}
-//         transition={{ duration: 0.4, cubicBezier: [0.16, 1, 0.3, 1] }}
-//       >
-//         {/* Header */}
-//         <div className="onboarding-header">
-//           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-//             <div style={{ background: "var(--primary)", color: "white", padding: "8px", borderRadius: "10px", boxShadow: "0 0 15px var(--primary-glow)", display: "flex" }}>
-//               <Sparkles size={18} />
-//             </div>
-//             <span style={{ fontSize: "14px", fontWeight: "900", letterSpacing: "1.5px", color: "var(--primary)", textTransform: "uppercase" }}>EXOVAULT</span>
-//           </div>
+  // Keep the page behind still while the setup is open.
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
 
-//           <div className="onboarding-progress-container">
-//             {steps.map(s => (
-//               <div 
-//                 key={s.id} 
-//                 className={`onboarding-progress-bar ${s.id <= currentStep ? "active" : ""}`}
-//               />
-//             ))}
-//           </div>
-//         </div>
+  const save = async (action, destination) => {
+    setSavingAction(action);
+    const ok = await onFinish({
+      currency,
+      monthlyBudget: Number(budget) > 0 ? Number(budget) : 0,
+      categories: [...defaultCategories, ...customCategories],
+    });
+    if (!ok) {
+      setSavingAction(null);
+      return;
+    }
+    if (destination) navigate(destination);
+  };
 
-//         {/* Content Body */}
-//         <div className="onboarding-body">
-//           <AnimatePresence mode="wait">
-//             <motion.div
-//               key={currentStep}
-//               initial={{ opacity: 0, x: 20 }}
-//               animate={{ opacity: 1, x: 0 }}
-//               exit={{ opacity: 0, x: -20 }}
-//               transition={{ duration: 0.3 }}
-//               style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}
-//             >
-//               <h3 className="onboarding-title">{steps[currentStep - 1].title}</h3>
-//               <p className="onboarding-subtitle">{steps[currentStep - 1].subtitle}</p>
+  const validateBudget = () => {
+    if (budget === "") return true;
+    const value = Number(budget);
+    if (Number.isNaN(value) || value < 0) {
+      setBudgetError("Enter a number of zero or more, or leave it empty.");
+      return false;
+    }
+    if (value > 1000000000000) {
+      setBudgetError("That number is too large.");
+      return false;
+    }
+    return true;
+  };
 
-//               {/* Step 1: Welcome */}
-//               {currentStep === 1 && (
-//                 <div className="feature-intro-grid">
-//                   <div className="feature-intro-card">
-//                     <Bot size={20} />
-//                     <div>
-//                       <h4>AI Insights Engine</h4>
-//                       <p>Receive live, intelligent feedback regarding cashflow, category budgets, and savings alerts.</p>
-//                     </div>
-//                   </div>
-//                   <div className="feature-intro-card">
-//                     <Wallet size={20} />
-//                     <div>
-//                       <h4>Smart Transaction Tracking</h4>
-//                       <p>Add and filter expenses, customize categories, and handle recurring payments easily.</p>
-//                     </div>
-//                   </div>
-//                   <div className="feature-intro-card">
-//                     <PieChart size={20} />
-//                     <div>
-//                       <h4>Interactive Visualization</h4>
-//                       <p>Analyze trends using beautiful responsive pie, line, and radar chart workspaces.</p>
-//                     </div>
-//                   </div>
-//                   <div className="feature-intro-card">
-//                     <Keyboard size={20} />
-//                     <div>
-//                       <h4>Power-User UX</h4>
-//                       <p>Speed up logging with global keyboard hotkeys and spotlight command palette tools.</p>
-//                     </div>
-//                   </div>
-//                 </div>
-//               )}
+  const goNext = () => {
+    if (step === 1 && !validateBudget()) return;
+    setStep((s) => Math.min(s + 1, STEPS.length - 1));
+  };
 
-//               {/* Step 2: Setup Preferences */}
-//               {currentStep === 2 && (
-//                 <div className="onboarding-form" style={{ marginTop: "24px" }}>
-//                   <div className="form-row">
-//                     <div className="onboarding-input-group">
-//                       <label>Currency</label>
-//                       <select 
-//                         className="onboarding-select" 
-//                         value={currency} 
-//                         onChange={(e) => setCurrency(e.target.value)}
-//                       >
-//                         <option value="₹">₹ INR</option>
-//                         <option value="$">$ USD</option>
-//                         <option value="€">€ EUR</option>
-//                         <option value="£">£ GBP</option>
-//                         <option value="¥">¥ JPY</option>
-//                       </select>
-//                     </div>
-//                     <div className="onboarding-input-group">
-//                       <label>Monthly Spending Target</label>
-//                       <input 
-//                         type="number" 
-//                         className="onboarding-input" 
-//                         value={budget} 
-//                         onChange={(e) => setBudget(e.target.value)} 
-//                         placeholder="30000"
-//                       />
-//                     </div>
-//                   </div>
+  const goBack = () => setStep((s) => Math.max(s - 1, 0));
 
-//                   <div className="onboarding-input-group">
-//                     <label>Active Categories ({selectedCategories.length} selected)</label>
-//                     <div className="category-toggle-grid">
-//                       {defaultCategories.map(cat => (
-//                         <div 
-//                           key={cat} 
-//                           className={`category-toggle-pill ${selectedCategories.includes(cat) ? "active" : ""}`}
-//                           onClick={() => toggleCategory(cat)}
-//                         >
-//                           {getCategoryIcon(cat)}
-//                           <span>{cat}</span>
-//                         </div>
-//                       ))}
-//                     </div>
-//                   </div>
-//                 </div>
-//               )}
+  const addCategory = () => {
+    const trimmed = newCategory.trim();
+    if (!trimmed) {
+      setCategoryError("Type a category name first.");
+      return;
+    }
+    if (trimmed.length > MAX_CATEGORY_LENGTH) {
+      setCategoryError(`Keep it under ${MAX_CATEGORY_LENGTH} characters.`);
+      return;
+    }
+    const all = [...defaultCategories, ...customCategories];
+    if (all.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
+      setCategoryError(`"${trimmed}" is already in your list.`);
+      return;
+    }
+    if (customCategories.length >= MAX_CUSTOM_CATEGORIES) {
+      setCategoryError("That is plenty for now. You can add more later in Settings.");
+      return;
+    }
+    setCustomCategories((prev) => [...prev, trimmed]);
+    setNewCategory("");
+    setCategoryError("");
+  };
 
-//               {/* Step 3: Tour pages */}
-//               {currentStep === 3 && (
-//                 <div className="tour-layout">
-//                   <div className="tour-nav-list">
-//                     {tourPages.map(page => (
-//                       <button 
-//                         key={page.id}
-//                         onClick={() => setTourTab(page.id)}
-//                         className={`tour-nav-btn ${tourTab === page.id ? "active" : ""}`}
-//                       >
-//                         {page.icon}
-//                         <span>{page.name}</span>
-//                       </button>
-//                     ))}
-//                   </div>
+  const isSaving = savingAction !== null;
+  const isLastStep = step === STEPS.length - 1;
 
-//                   <div className="tour-content-panel">
-//                     <div className="tour-content-image-mock">
-//                       {tourPages.find(p => p.id === tourTab).previewText}
-//                     </div>
-//                     <h4 style={{ margin: "0 0 8px 0", fontSize: "14px", fontWeight: "800", color: "var(--text-main)" }}>
-//                       {tourPages.find(p => p.id === tourTab).name} Workspace
-//                     </h4>
-//                     <p className="tour-content-desc">
-//                       {tourPages.find(p => p.id === tourTab).desc}
-//                     </p>
-//                   </div>
-//                 </div>
-//               )}
+  return (
+    <div className="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+      <motion.div
+        className="onboarding-card"
+        initial={{ opacity: 0, y: 16, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: DURATION.slow, ease: EASE.out }}
+      >
+        <div className="onboarding-top">
+          <ol className="onboarding-progress" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
+            {STEPS.map((label, index) => (
+              <li
+                key={label}
+                className={`onboarding-progress-step${index === step ? " current" : ""}${index < step ? " done" : ""}`}
+                aria-current={index === step ? "step" : undefined}
+              >
+                <span className="onboarding-progress-dot" aria-hidden="true">
+                  {index < step ? <Check size={12} /> : index + 1}
+                </span>
+                <span className="onboarding-progress-label">{label}</span>
+              </li>
+            ))}
+          </ol>
+          {!isLastStep && (
+            <button
+              type="button"
+              className="onboarding-skip"
+              onClick={() => save("skip")}
+              disabled={isSaving}
+            >
+              {savingAction === "skip" ? "Saving..." : "Skip setup"}
+            </button>
+          )}
+        </div>
 
-//               {/* Step 4: Rocket launch */}
-//               {currentStep === 4 && (
-//                 <div className="rocket-launch-container">
-//                   <div className="rocket-glow">
-//                     <Rocket size={56} />
-//                   </div>
-//                   <h4 style={{ color: "var(--text-main)", fontWeight: "800", fontSize: "18px", margin: "0 0 8px 0" }}>
-//                     Configure Vault Complete!
-//                   </h4>
-//                   <p style={{ color: "var(--text-muted)", fontSize: "14px", lineHeight: "1.5", margin: 0, maxWidth: "440px" }}>
-//                     Your ExoVault environment has been personalized with currency: <strong>{currency}</strong>, budget target: <strong>{currency}{Number(budget).toLocaleString()}</strong>, and <strong>{selectedCategories.length} categories</strong>. Let's make every rupee count!
-//                   </p>
-//                 </div>
-//               )}
+        <div className="onboarding-body">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={step}
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: DURATION.fast, ease: EASE.out }}
+            >
+              {step === 0 && (
+                <>
+                  <div className="onboarding-badge" aria-hidden="true">
+                    <Sparkles size={20} />
+                  </div>
+                  <h2 id="onboarding-title" ref={headingRef} tabIndex={-1} className="onboarding-title">
+                    Welcome{firstName ? `, ${firstName}` : ""}!
+                  </h2>
+                  <p className="onboarding-text">
+                    Let&apos;s set up your vault in under a minute. You can change everything later in Settings.
+                  </p>
+                  <ul className="onboarding-highlights">
+                    {HIGHLIGHTS.map(({ icon, title, text }) => (
+                      <li key={title}>
+                        <span className="onboarding-highlight-icon" aria-hidden="true">
+                          {icon}
+                        </span>
+                        <span>
+                          <strong>{title}</strong>
+                          <span>{text}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
 
-//             </motion.div>
-//           </AnimatePresence>
-//         </div>
+              {step === 1 && (
+                <>
+                  <h2 id="onboarding-title" ref={headingRef} tabIndex={-1} className="onboarding-title">
+                    Your money basics
+                  </h2>
+                  <p className="onboarding-text">Pick the currency you spend in and, if you like, a monthly budget.</p>
 
-//         {/* Footer Navigation */}
-//         <div className="onboarding-footer">
-//           <button 
-//             onClick={handleBack} 
-//             disabled={currentStep === 1}
-//             style={{ 
-//               background: "transparent", 
-//               border: "1px solid var(--border)", 
-//               color: currentStep === 1 ? "var(--text-muted)" : "var(--text-main)",
-//               padding: "10px 20px", 
-//               borderRadius: "12px", 
-//               cursor: currentStep === 1 ? "not-allowed" : "pointer",
-//               display: "flex",
-//               alignItems: "center",
-//               gap: "8px",
-//               fontWeight: "800",
-//               fontSize: "13px",
-//               opacity: currentStep === 1 ? 0.5 : 1
-//             }}
-//           >
-//             <ArrowLeft size={16} /> Back
-//           </button>
+                  <fieldset className="onboarding-field">
+                    <legend>Currency</legend>
+                    <div className="onboarding-currency-grid">
+                      {CURRENCIES.map(({ symbol, code }) => (
+                        <button
+                          key={code}
+                          type="button"
+                          className={`onboarding-currency${currency === symbol ? " active" : ""}`}
+                          onClick={() => setCurrency(symbol)}
+                          aria-pressed={currency === symbol}
+                        >
+                          <span className="onboarding-currency-symbol">{symbol}</span>
+                          <span className="onboarding-currency-code">{code}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
 
-//           <button 
-//             onClick={handleNext}
-//             className="btn-primary"
-//             style={{ 
-//               padding: "10px 24px", 
-//               borderRadius: "12px", 
-//               boxShadow: "0 10px 20px var(--primary-glow)",
-//               display: "flex",
-//               alignItems: "center",
-//               gap: "8px",
-//               fontWeight: "800",
-//               fontSize: "13px"
-//             }}
-//           >
-//             {currentStep === 4 ? (
-//               <>Launch Vault <Rocket size={16} /></>
-//             ) : (
-//               <>Next Step <ArrowRight size={16} /></>
-//             )}
-//           </button>
-//         </div>
-//       </motion.div>
-//     </div>
-//   );
-// }
+                  <div className="onboarding-field">
+                    <label htmlFor="onboarding-budget">
+                      Monthly budget <span className="onboarding-optional">optional</span>
+                    </label>
+                    <div className="onboarding-input-prefix">
+                      <span aria-hidden="true">{currency}</span>
+                      <input
+                        id="onboarding-budget"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        placeholder="e.g. 30000"
+                        value={budget}
+                        aria-invalid={Boolean(budgetError)}
+                        aria-describedby="onboarding-budget-help"
+                        onChange={(e) => {
+                          setBudget(e.target.value);
+                          setBudgetError("");
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            goNext();
+                          }
+                        }}
+                      />
+                    </div>
+                    <p id="onboarding-budget-help" className={budgetError ? "field-error" : "onboarding-help"}>
+                      {budgetError || "We use this to warn you before you overspend. Leave it empty to skip."}
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {step === 2 && (
+                <>
+                  <h2 id="onboarding-title" ref={headingRef} tabIndex={-1} className="onboarding-title">
+                    Your categories
+                  </h2>
+                  <p className="onboarding-text">
+                    These are ready to use. Add anything else you spend on regularly, like Pets or Travel.
+                  </p>
+
+                  <ul className="onboarding-chips" aria-label="Your categories">
+                    {defaultCategories.map((cat) => (
+                      <li key={cat} className="onboarding-chip">
+                        <span aria-hidden="true">{getCategoryIcon(cat)}</span>
+                        <span>{cat}</span>
+                      </li>
+                    ))}
+                    {customCategories.map((cat) => (
+                      <li key={cat} className="onboarding-chip custom">
+                        <span aria-hidden="true">{getCategoryIcon(cat)}</span>
+                        <span>{cat}</span>
+                        <button
+                          type="button"
+                          className="onboarding-chip-remove"
+                          onClick={() => setCustomCategories((prev) => prev.filter((c) => c !== cat))}
+                          aria-label={`Remove ${cat}`}
+                        >
+                          <X size={13} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="onboarding-field">
+                    <label htmlFor="onboarding-new-category">
+                      Add a category <span className="onboarding-optional">optional</span>
+                    </label>
+                    <div className="onboarding-add-row">
+                      <input
+                        id="onboarding-new-category"
+                        type="text"
+                        maxLength={MAX_CATEGORY_LENGTH + 10}
+                        placeholder="e.g. Pets"
+                        value={newCategory}
+                        aria-invalid={Boolean(categoryError)}
+                        aria-describedby={categoryError ? "onboarding-category-err" : undefined}
+                        onChange={(e) => {
+                          setNewCategory(e.target.value);
+                          setCategoryError("");
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addCategory();
+                          }
+                        }}
+                      />
+                      <button type="button" className="btn-secondary" onClick={addCategory}>
+                        <Plus size={16} aria-hidden="true" />
+                        <span>Add</span>
+                      </button>
+                    </div>
+                    {categoryError && (
+                      <p id="onboarding-category-err" className="field-error" role="alert">
+                        {categoryError}
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {step === 3 && (
+                <>
+                  <div className="onboarding-badge success" aria-hidden="true">
+                    <PartyPopper size={20} />
+                  </div>
+                  <h2 id="onboarding-title" ref={headingRef} tabIndex={-1} className="onboarding-title">
+                    You&apos;re all set
+                  </h2>
+                  <p className="onboarding-text">Here is your setup. Everything can be changed later in Settings.</p>
+                  <dl className="onboarding-summary">
+                    <div>
+                      <dt>Currency</dt>
+                      <dd>
+                        {currency} {CURRENCIES.find((c) => c.symbol === currency)?.code}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Monthly budget</dt>
+                      <dd>{Number(budget) > 0 ? `${currency}${Number(budget).toLocaleString()}` : "Not set"}</dd>
+                    </div>
+                    <div>
+                      <dt>Categories</dt>
+                      <dd>
+                        {defaultCategories.length + customCategories.length}
+                        {customCategories.length > 0 ? ` (${customCategories.length} of your own)` : ""}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="onboarding-text">The best next step is logging something you spent today.</p>
+                </>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        <div className={`onboarding-actions${isLastStep ? " final" : ""}`}>
+          {isLastStep ? (
+            <>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => save("dashboard", "/")}
+                disabled={isSaving}
+              >
+                {savingAction === "dashboard" ? (
+                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                ) : null}
+                <span>Go to dashboard</span>
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => save("expense", "/expenses?new=expense")}
+                disabled={isSaving}
+              >
+                {savingAction === "expense" ? (
+                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Plus size={16} aria-hidden="true" />
+                )}
+                <span>Add my first expense</span>
+              </button>
+            </>
+          ) : (
+            <>
+              {step > 0 ? (
+                <button type="button" className="btn-secondary" onClick={goBack} disabled={isSaving}>
+                  <ArrowLeft size={16} aria-hidden="true" />
+                  <span>Back</span>
+                </button>
+              ) : (
+                <span aria-hidden="true" />
+              )}
+              <button type="button" className="btn-primary" onClick={goNext} disabled={isSaving}>
+                <span>{step === 0 ? "Let's start" : "Continue"}</span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </div>
+      </motion.div>
+    </div>
+  );
+}
