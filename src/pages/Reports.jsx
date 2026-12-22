@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import MonthSelector from "../components/MonthSelector";
 import PageHeader from "../components/PageHeader";
 import MoneyAnalyzer from "../components/MoneyAnalyzer";
+import CashFlowChart from "../components/CashFlowChart";
 import EmptyState from "../components/EmptyState";
 import Skeleton, {
   ForecastChartSkeleton,
@@ -42,6 +43,7 @@ const CHART_COLORS = [
 
 function Reports({
   expenses = [],
+  incomes = [],
   isExpensesLoaded = true,
   syncError = "",
   retrySync,
@@ -213,6 +215,15 @@ function Reports({
       />
 
       {/* Trend Chart */}
+      <CashFlowChart
+        expenses={expenses}
+        incomes={incomes}
+        period={month}
+        currency={currency}
+        isLoaded={isExpensesLoaded}
+        isMobile={isMobile}
+      />
+
       <div className="card chart-main-card card-static">
         <h3 className="card-title">Daily spending trend</h3>
         {!isExpensesLoaded ? (

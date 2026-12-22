@@ -4,7 +4,9 @@ import CustomDropdown from "../components/CustomDropdown";
 import PageHeader from "../components/PageHeader";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { SettingsGridSkeleton } from "../components/Skeleton";
-import { useAuth } from "../contexts/AuthContext";
+import AccountSecurity from "../components/AccountSecurity";
+import ImportCsvDialog from "../components/ImportCsvDialog";
+import { useAuth, hasPasswordSignIn } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { useToast } from "../contexts/ToastContext";
 import {
@@ -21,6 +23,9 @@ import {
   AlertTriangle,
   RefreshCw,
   Check,
+  Upload,
+  BadgeCheck,
+  MailWarning,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { DURATION, EASE } from "../utils/motionPresets";
@@ -45,6 +50,10 @@ const normalizeCategories = (cats = []) => [...cats].sort();
 
 function Settings({
   expenses = [],
+  incomes = [],
+  incomeCategories = [],
+  importTransactions,
+  deleteAccountData,
   month,
   categories = [],
   addCategory,
@@ -58,7 +67,8 @@ function Settings({
   syncError = "",
   retrySync,
 }) {
-  const { currentUser, authHint } = useAuth();
+  const { currentUser, authHint, isEmailVerified } = useAuth();
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const { isDarkMode, toggleTheme, palette, setPalette, palettes } = useTheme();
   const toast = useToast();
   const displayEmail = currentUser?.email || authHint?.email || "";
@@ -219,11 +229,12 @@ function Settings({
   };
 
   const handleExportAll = () => {
-    if (!expenses || expenses.length === 0) {
-      toast?.warning("No expenses to export");
+    const everything = [...expenses, ...incomes];
+    if (everything.length === 0) {
+      toast?.warning("Nothing to export yet");
       return;
     }
-    exportToCSV(expenses);
+    exportToCSV(everything);
     toast?.success("Full CSV archive exported");
   };
 
@@ -293,11 +304,20 @@ function Settings({
                 <div className="settings-avatar" aria-hidden="true">
                   {displayEmail.charAt(0).toUpperCase()}
                 </div>
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <div className="settings-email">{displayEmail}</div>
-                  <div className="settings-label">Synced Firebase profile</div>
+                  <div className="settings-label">
+                    {currentUser && !hasPasswordSignIn(currentUser) ? "Signed in with Google" : "Email and password"}
+                  </div>
+                  {currentUser && (
+                    <div className={`settings-verified${isEmailVerified ? " ok" : ""}`}>
+                      {isEmailVerified ? <BadgeCheck size={14} aria-hidden="true" /> : <MailWarning size={14} aria-hidden="true" />}
+                      <span>{isEmailVerified ? "Email verified" : "Email not verified yet"}</span>
+                    </div>
+                  )}
                 </div>
               </div>
+              <AccountSecurity deleteAccountData={deleteAccountData} />
             </div>
           </div>
 
@@ -581,9 +601,12 @@ function Settings({
           <div className="card card-static">
             <div className="settings-card-header">
               <Download size={18} aria-hidden="true" />
-              <h3>Data export</h3>
+              <h3>Your data</h3>
             </div>
             <div className="settings-card-body">
+              <div className="settings-item-desc" style={{ marginBottom: "12px" }}>
+                Download your entries as a spreadsheet, or bring in entries from a CSV file.
+              </div>
               <div className="export-buttons">
                 <button type="button" onClick={handleExportCSV} className="btn-primary btn-export">
                   <Download size={16} aria-hidden="true" />
@@ -592,6 +615,15 @@ function Settings({
                 <button type="button" onClick={handleExportAll} className="btn-secondary btn-export">
                   <Download size={16} aria-hidden="true" />
                   <span>Full CSV archive</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsImportOpen(true)}
+                  className="btn-secondary btn-export"
+                  disabled={!importTransactions}
+                >
+                  <Upload size={16} aria-hidden="true" />
+                  <span>Import from CSV</span>
                 </button>
               </div>
             </div>
@@ -619,6 +651,21 @@ function Settings({
           }
         }}
         onCancel={() => setCategoryToDelete(null)}
+      />
+
+      <ImportCsvDialog
+        open={isImportOpen}
+        onClose={(saved) => {
+          setIsImportOpen(false);
+          if (typeof saved === "number") {
+            toast?.success(`Imported ${saved.toLocaleString()} ${saved === 1 ? "entry" : "entries"}`);
+          }
+        }}
+        onImport={importTransactions}
+        categories={categories}
+        incomeCategories={incomeCategories}
+        existing={[...expenses, ...incomes]}
+        currency={currency}
       />
 
       <ConfirmDialog

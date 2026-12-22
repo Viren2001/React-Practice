@@ -128,7 +128,7 @@ function EditExpenseModalContent({ expense, onSave, onClose, categories = [], de
               options={categoryOptions}
               value={category}
               onChange={(val) => setCategory(val)}
-              onDelete={(cat) => setCategoryToDelete(cat)}
+              onDelete={deleteCategory ? (cat) => setCategoryToDelete(cat) : undefined}
               icon={getCategoryIcon(category)}
               searchable={true}
             />

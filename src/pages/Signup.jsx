@@ -15,6 +15,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { DURATION, EASE, staggerContainer, staggerItem } from "../utils/motionPresets";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 
 export default function Signup() {
   const [email, setEmail] = useState("");
@@ -221,6 +222,16 @@ export default function Signup() {
               )}
             </motion.button>
           </motion.form>
+
+          <div className="auth-divider" role="separator">
+            <span>or</span>
+          </div>
+          <GoogleSignInButton
+            label="Sign up with Google"
+            disabled={loading}
+            onError={setError}
+            onSuccess={() => navigate("/")}
+          />
 
           <div className="auth-link">
             Already have an account? <Link to="/login">Sign in</Link>

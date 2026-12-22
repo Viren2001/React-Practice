@@ -7,8 +7,11 @@ import { autoCategorize } from "../utils/autoCategorize";
 import { parseReceiptImage } from "../utils/geminiService";
 import { getLocalDate } from "../utils/dateUtils";
 import { useToast } from "../contexts/ToastContext";
+import { INCOME_TYPE } from "../utils/transactionTypes";
 
-function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory }) {
+/** Form for a new entry. kind="income" drops the receipt scanner and custom categories. */
+function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory, kind = "expense" }) {
+  const isIncomeForm = kind === INCOME_TYPE;
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState(categories[0] || "Food");
@@ -30,7 +33,7 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory 
   const validate = () => {
     const nextErrors = {};
     if (!name.trim()) {
-      nextErrors.name = "Enter a merchant or description.";
+      nextErrors.name = isIncomeForm ? "Enter where this money came from." : "Enter a merchant or description.";
     }
     const parsedAmount = parseFloat(amount);
     if (!amount || isNaN(parsedAmount) || parsedAmount <= 0) {
@@ -57,6 +60,7 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory 
       category,
       date: date || getLocalDate(),
       isRecurring,
+      ...(isIncomeForm ? { type: INCOME_TYPE } : {}),
     });
 
     setName("");
@@ -74,7 +78,7 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory 
     setName(newName);
     if (errors.name) setErrors((prev) => ({ ...prev, name: "" }));
 
-    if (!hasManuallyChangedCategory) {
+    if (!hasManuallyChangedCategory && !isIncomeForm) {
       const suggestedCategory = autoCategorize(newName);
       if (suggestedCategory && categories.includes(suggestedCategory)) {
         setCategory(suggestedCategory);
@@ -184,6 +188,7 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%" }}>
       {/* Receipt Vision Scanner */}
+      {!isIncomeForm && (
       <div
         role="button"
         tabIndex={0}
@@ -235,6 +240,7 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory 
           </div>
         )}
       </div>
+      )}
 
       {/* Expense Fields */}
       <form
@@ -248,12 +254,12 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory 
         }}
       >
         <div className="form-group">
-          <label htmlFor="expense-name-input">Expense Name</label>
+          <label htmlFor="expense-name-input">{isIncomeForm ? "Income source" : "Expense Name"}</label>
           <input
             id="expense-name-input"
             type="text"
             maxLength={200}
-            placeholder="e.g. Starbucks Coffee"
+            placeholder={isIncomeForm ? "e.g. Monthly salary" : "e.g. Starbucks Coffee"}
             value={name}
             onChange={handleNameChange}
             aria-invalid={Boolean(errors.name)}
@@ -314,13 +320,13 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory 
           </div>
           {!isAddingCategory ? (
             <CustomDropdown
-              options={[...categories, "+ Add New"]}
+              options={isIncomeForm ? categories : [...categories, "+ Add New"]}
               value={category}
               onChange={(val) => {
                 if (val === "+ Add New") setIsAddingCategory(true);
                 else handleCategoryChange(val);
               }}
-              onDelete={(cat) => setCategoryToDelete(cat)}
+              onDelete={isIncomeForm ? undefined : (cat) => setCategoryToDelete(cat)}
               icon={getCategoryIcon(category)}
               searchable={true}
             />
@@ -429,7 +435,7 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory 
         <div className="form-group">
           <label style={{ visibility: "hidden" }} aria-hidden="true">Submit</label>
           <button type="submit" className="btn-primary" style={{ minHeight: "46px", width: "100%" }}>
-            Add Transaction
+            {isIncomeForm ? "Add income" : "Add Transaction"}
           </button>
         </div>
       </form>

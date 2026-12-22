@@ -13,7 +13,10 @@ import {
   BarChart3,
   SlidersHorizontal,
   Loader2,
+  ArrowLeft,
+  MailCheck,
 } from "lucide-react";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 import { DURATION, EASE, staggerContainer, staggerItem } from "../utils/motionPresets";
 
 export default function Login() {
@@ -21,7 +24,10 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
-  const { login } = useAuth();
+  const { login, resetPassword } = useAuth();
+  // "signin" shows the password form; "reset" asks only for the email and sends a reset link.
+  const [mode, setMode] = useState("signin");
+  const [resetSentTo, setResetSentTo] = useState("");
   const { isDarkMode, toggleTheme } = useTheme();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -34,12 +40,44 @@ export default function Login() {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       errs.email = "Enter a valid email address.";
     }
-    if (!password) {
+    if (mode === "signin" && !password) {
       errs.password = "Password is required.";
     }
     setFieldErrors(errs);
     return Object.keys(errs).length === 0;
   };
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setError("");
+    setFieldErrors({});
+    setResetSentTo("");
+  };
+
+  async function handleReset(e) {
+    e.preventDefault();
+    setError("");
+    if (!validate()) return;
+
+    try {
+      setLoading(true);
+      await resetPassword(email.trim());
+      setResetSentTo(email.trim());
+    } catch (err) {
+      if (err.code === "auth/invalid-email") {
+        setFieldErrors({ email: "Enter a valid email address." });
+      } else if (err.code === "auth/too-many-requests") {
+        setError("Too many reset requests. Wait a few minutes and try again.");
+      } else if (err.code === "auth/user-not-found") {
+        // Shown as sent anyway, so the form never reveals which emails have accounts.
+        setResetSentTo(email.trim());
+      } else {
+        setError("Could not send the reset email right now. Please try again shortly.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -94,8 +132,12 @@ export default function Login() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: DURATION.slow, ease: EASE.out }}
         >
-          <h1>Sign in</h1>
-          <p className="auth-subtitle">Open your ledger, budgets, and monthly reports.</p>
+          <h1>{mode === "reset" ? "Reset password" : "Sign in"}</h1>
+          <p className="auth-subtitle">
+            {mode === "reset"
+              ? "Enter your account email and we will send you a link to choose a new password."
+              : "Open your ledger, budgets, and monthly reports."}
+          </p>
 
           <AnimatePresence>
             {error && (
@@ -113,6 +155,57 @@ export default function Login() {
             )}
           </AnimatePresence>
 
+          {mode === "reset" ? (
+            resetSentTo ? (
+              <div className="auth-success" role="status">
+                <MailCheck size={20} aria-hidden="true" />
+                <div>
+                  <strong>Check your inbox</strong>
+                  <p>
+                    If an account exists for <span className="auth-success-email">{resetSentTo}</span>, a reset
+                    link is on its way. It can take a minute, and may land in spam.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleReset} noValidate>
+                <div className="auth-group">
+                  <label htmlFor="reset-email">Email</label>
+                  <input
+                    id="reset-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    autoFocus
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={fieldErrors.email ? "reset-email-err" : undefined}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: "" }));
+                    }}
+                  />
+                  {fieldErrors.email && (
+                    <div id="reset-email-err" className="field-error" role="alert">
+                      <AlertCircle size={13} aria-hidden="true" />
+                      <span>{fieldErrors.email}</span>
+                    </div>
+                  )}
+                </div>
+                <button disabled={loading} className="btn-primary auth-button" type="submit">
+                  {loading ? (
+                    <>
+                      <Loader2 size={17} className="animate-spin" aria-hidden="true" />
+                      <span>Sending link...</span>
+                    </>
+                  ) : (
+                    "Send reset link"
+                  )}
+                </button>
+              </form>
+            )
+          ) : (
+          <>
           <motion.form
             onSubmit={handleSubmit}
             noValidate
@@ -144,7 +237,12 @@ export default function Login() {
             </motion.div>
 
             <motion.div className="auth-group" variants={staggerItem}>
-              <label htmlFor="login-password">Password</label>
+              <div className="auth-label-row">
+                <label htmlFor="login-password">Password</label>
+                <button type="button" className="auth-text-btn" onClick={() => switchMode("reset")}>
+                  Forgot password?
+                </button>
+              </div>
               <div className="auth-password-wrap">
                 <input
                   id="login-password"
@@ -193,9 +291,25 @@ export default function Login() {
             </motion.button>
           </motion.form>
 
-          <div className="auth-link">
-            New to ExoVault? <Link to="/signup">Create an account</Link>
+          <div className="auth-divider" role="separator">
+            <span>or</span>
           </div>
+          <GoogleSignInButton disabled={loading} onError={setError} onSuccess={() => navigate("/")} />
+          </>
+          )}
+
+          {mode === "reset" ? (
+            <div className="auth-link">
+              <button type="button" className="auth-text-btn auth-back-btn" onClick={() => switchMode("signin")}>
+                <ArrowLeft size={15} aria-hidden="true" />
+                <span>Back to sign in</span>
+              </button>
+            </div>
+          ) : (
+            <div className="auth-link">
+              New to ExoVault? <Link to="/signup">Create an account</Link>
+            </div>
+          )}
         </motion.div>
 
         <div className="auth-footer-note">
