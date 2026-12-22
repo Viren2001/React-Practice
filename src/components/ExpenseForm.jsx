@@ -254,7 +254,7 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory,
         }}
       >
         <div className="form-group">
-          <label htmlFor="expense-name-input">{isIncomeForm ? "Income source" : "Expense Name"}</label>
+          <label htmlFor="expense-name-input">{isIncomeForm ? "Income source" : "What was it?"}</label>
           <input
             id="expense-name-input"
             type="text"
@@ -435,7 +435,7 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory,
         <div className="form-group">
           <label style={{ visibility: "hidden" }} aria-hidden="true">Submit</label>
           <button type="submit" className="btn-primary" style={{ minHeight: "46px", width: "100%" }}>
-            {isIncomeForm ? "Add income" : "Add Transaction"}
+            {isIncomeForm ? "Add income" : "Add spending"}
           </button>
         </div>
       </form>

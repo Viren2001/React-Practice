@@ -1,22 +1,19 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../contexts/AuthContext";
-import { useTheme } from "../contexts/ThemeContext";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Landmark,
-  Sun,
-  Moon,
   Eye,
   EyeOff,
   AlertCircle,
-  BarChart3,
-  SlidersHorizontal,
   Loader2,
   ArrowLeft,
   MailCheck,
 } from "lucide-react";
 import GoogleSignInButton from "../components/GoogleSignInButton";
+import AuthShowcase from "../components/AuthShowcase";
+import ThemeSwitch from "../components/ThemeSwitch";
+import Wordmark, { DialMark } from "../components/landing/Wordmark";
 import { DURATION, EASE, staggerContainer, staggerItem } from "../utils/motionPresets";
 
 export default function Login() {
@@ -28,7 +25,6 @@ export default function Login() {
   // "signin" shows the password form; "reset" asks only for the email and sends a reset link.
   const [mode, setMode] = useState("signin");
   const [resetSentTo, setResetSentTo] = useState("");
-  const { isDarkMode, toggleTheme } = useTheme();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -109,21 +105,11 @@ export default function Login() {
     <div className="auth-wrapper">
       <div className="auth-left">
         <div className="auth-top-bar">
-          <Link to="/" className="auth-nav">
-            <div className="auth-brand-mark" aria-hidden="true">
-              <Landmark size={18} />
-            </div>
-            <span className="auth-brand-text">ExoVault</span>
+          <Link to="/" className="ev-brand auth-nav" aria-label="ExoVault home">
+            <DialMark />
+            <span>ExoVault</span>
           </Link>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="btn-icon"
-            aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
-          >
-            {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
+          <ThemeSwitch />
         </div>
 
         <motion.div
@@ -136,7 +122,7 @@ export default function Login() {
           <p className="auth-subtitle">
             {mode === "reset"
               ? "Enter your account email and we will send you a link to choose a new password."
-              : "Open your ledger, budgets, and monthly reports."}
+              : "Good to see you. Everything is where you left it."}
           </p>
 
           <AnimatePresence>
@@ -313,62 +299,14 @@ export default function Login() {
         </motion.div>
 
         <div className="auth-footer-note">
-          Synced privately per user with Firebase Authentication &amp; Firestore.
+          Your entries are private to your account and saved securely.
+        </div>
+        <div className="auth-mobile-mark ev-art" aria-hidden="true">
+          <Wordmark stacked />
         </div>
       </div>
 
-      <aside className="auth-right" aria-label="Product overview">
-        <motion.div
-          className="auth-right-content"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: DURATION.slow, delay: 0.08, ease: EASE.out }}
-        >
-          <div className="auth-right-eyebrow">Your personal ledger</div>
-          <h2 className="auth-right-title">Pick up where last month left off.</h2>
-          <p className="auth-right-subtitle">
-            Review your current burn rate, recurring bills, and category budgets in one focused workspace.
-          </p>
-
-          <div className="auth-preview-panel">
-            <div className="auth-preview-row">
-              <span style={{ color: "rgba(244, 241, 234, 0.7)" }}>Monthly budget pacing</span>
-              <span className="font-mono-num" style={{ fontWeight: 700, color: "#7FD1B2" }}>
-                On track
-              </span>
-            </div>
-            <div className="auth-preview-row">
-              <span style={{ color: "rgba(244, 241, 234, 0.7)" }}>Recurring bill sync</span>
-              <span className="font-mono-num" style={{ fontWeight: 700 }}>Automatic</span>
-            </div>
-            <div className="auth-preview-row">
-              <span style={{ color: "rgba(244, 241, 234, 0.7)" }}>Export format</span>
-              <span className="font-mono-num" style={{ fontWeight: 700 }}>CSV archive</span>
-            </div>
-          </div>
-
-          <div className="auth-feature-list">
-            <div className="auth-feat">
-              <div className="auth-feat-icon" aria-hidden="true">
-                <BarChart3 size={18} />
-              </div>
-              <div>
-                <h4>Period-by-period clarity</h4>
-                <p>Switch seamlessly between monthly, quarterly, yearly, and full-history reports.</p>
-              </div>
-            </div>
-            <div className="auth-feat">
-              <div className="auth-feat-icon" aria-hidden="true">
-                <SlidersHorizontal size={18} />
-              </div>
-              <div>
-                <h4>Early threshold alerts</h4>
-                <p>Get notified at your chosen budget percentage before overspending happens.</p>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-      </aside>
+      <AuthShowcase variant="login" />
     </div>
   );
 }

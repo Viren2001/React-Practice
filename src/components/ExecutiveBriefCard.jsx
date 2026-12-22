@@ -1,29 +1,24 @@
 import React from "react";
-import { Sparkles, AlertCircle, CheckCircle2, Eye } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye } from "lucide-react";
 import { ExecutiveBriefSkeleton } from "./Skeleton";
 
 const SEVERITY_META = {
-  action: { label: "Action", icon: AlertCircle, className: "brief-pill-action" },
-  watch: { label: "Watch", icon: Eye, className: "brief-pill-watch" },
-  healthy: { label: "Healthy", icon: CheckCircle2, className: "brief-pill-healthy" },
+  action: { label: "Act now", icon: AlertCircle, className: "brief-pill-action" },
+  watch: { label: "Watch this", icon: Eye, className: "brief-pill-watch" },
+  healthy: { label: "Good", icon: CheckCircle2, className: "brief-pill-healthy" },
 };
 
 export default function ExecutiveBriefCard({ brief = [], isLoaded = true, onOpenReports }) {
   return (
-    <section className="card card-static executive-brief-card" aria-label="AI Executive Brief">
+    <section className="card card-static executive-brief-card" aria-label="Things worth knowing">
       <div className="executive-brief-header">
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <div className="executive-brief-icon" aria-hidden="true">
-            <Sparkles size={15} />
-          </div>
-          <div>
-            <h3 className="executive-brief-title">AI Executive Brief</h3>
-            <p className="executive-brief-subtitle">Confidence-scored signals for this ledger</p>
-          </div>
+        <div>
+          <h3 className="ev-section-title">Worth knowing</h3>
+          <p className="ev-section-sub">What stands out this period</p>
         </div>
         {onOpenReports && (
           <button type="button" className="btn-secondary brief-reports-btn" onClick={onOpenReports}>
-            Deep dive
+            Reports
           </button>
         )}
       </div>
@@ -32,7 +27,7 @@ export default function ExecutiveBriefCard({ brief = [], isLoaded = true, onOpen
         <ExecutiveBriefSkeleton items={3} />
       ) : brief.length === 0 ? (
         <div className="executive-brief-empty">
-          Log at least a few transactions in this period to unlock automated variance, drift, and anomaly signals.
+          Log a few entries in this period and anything unusual will show up here.
         </div>
       ) : (
         <ol className="executive-brief-list content-reveal">
@@ -51,7 +46,6 @@ export default function ExecutiveBriefCard({ brief = [], isLoaded = true, onOpen
                 </div>
                 <p className="executive-brief-summary">{item.summary}</p>
                 <div className="executive-brief-meta font-mono-num">
-                  <span className="brief-confidence">{item.confidence}</span>
                   <span className="brief-impact">{item.impact}</span>
                 </div>
               </li>

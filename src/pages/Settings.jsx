@@ -242,8 +242,8 @@ function Settings({
     <div className="page-container">
       <PageHeader
         eyebrow="Settings"
-        title="Preferences & budgets"
-        subtitle="Configure monthly caps, per-category limits, currency, alert thresholds, and CSV backups."
+        title={["Make it", "yours."]}
+        subtitle="Your budget, category limits, currency, alerts and account, all in one place."
         actions={
           <AnimatePresence>
             {isDirty && (
@@ -412,13 +412,13 @@ function Settings({
           <div className="card card-static">
             <div className="settings-card-header">
               <DollarSign size={18} aria-hidden="true" />
-              <h3>Budget allocation</h3>
+              <h3>Budgets</h3>
             </div>
             <div className="settings-card-body">
               <div className="settings-row">
                 <div>
                   <label htmlFor="settings-monthly-budget" className="settings-item-label">
-                    Monthly spending cap
+                    Monthly budget
                   </label>
                   <div className="settings-item-desc">Overall target across all categories</div>
                 </div>
@@ -434,7 +434,7 @@ function Settings({
                         setMonthlyBudget(e.target.value);
                         setBudgetError("");
                       }}
-                      style={{ width: "140px", paddingLeft: "30px", fontFamily: "var(--font-mono)" }}
+                      style={{ width: "140px", paddingLeft: "30px" }}
                     />
                   </div>
                   {budgetError && <div className="field-error">{budgetError}</div>}
@@ -513,7 +513,7 @@ function Settings({
                           }))
                         }
                         placeholder="0"
-                        style={{ paddingLeft: "30px", fontFamily: "var(--font-mono)" }}
+                        style={{ paddingLeft: "30px" }}
                       />
                     </div>
                   </div>
@@ -592,7 +592,7 @@ function Settings({
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-muted)", fontWeight: 600 }}>
                 <span>Early (50%)</span>
                 <span>Balanced (75%)</span>
-                <span>Cap (100%)</span>
+                <span>Budget (100%)</span>
               </div>
             </div>
           </div>

@@ -1,21 +1,18 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../contexts/AuthContext";
-import { useTheme } from "../contexts/ThemeContext";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Landmark,
-  Sun,
-  Moon,
   Eye,
   EyeOff,
   AlertCircle,
-  PieChart,
-  ReceiptText,
   Loader2,
 } from "lucide-react";
 import { DURATION, EASE, staggerContainer, staggerItem } from "../utils/motionPresets";
 import GoogleSignInButton from "../components/GoogleSignInButton";
+import AuthShowcase from "../components/AuthShowcase";
+import ThemeSwitch from "../components/ThemeSwitch";
+import Wordmark, { DialMark } from "../components/landing/Wordmark";
 
 export default function Signup() {
   const [email, setEmail] = useState("");
@@ -24,7 +21,6 @@ export default function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const { signup } = useAuth();
-  const { isDarkMode, toggleTheme } = useTheme();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -76,21 +72,11 @@ export default function Signup() {
     <div className="auth-wrapper">
       <div className="auth-left">
         <div className="auth-top-bar">
-          <Link to="/" className="auth-nav">
-            <div className="auth-brand-mark" aria-hidden="true">
-              <Landmark size={18} />
-            </div>
-            <span className="auth-brand-text">ExoVault</span>
+          <Link to="/" className="ev-brand auth-nav" aria-label="ExoVault home">
+            <DialMark />
+            <span>ExoVault</span>
           </Link>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="btn-icon"
-            aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
-          >
-            {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
+          <ThemeSwitch />
         </div>
 
         <motion.div
@@ -99,8 +85,8 @@ export default function Signup() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: DURATION.slow, ease: EASE.out }}
         >
-          <h1>Create account</h1>
-          <p className="auth-subtitle">Start tracking expenses and budgets in under a minute.</p>
+          <h1>Start your ledger.</h1>
+          <p className="auth-subtitle">Free, private to you, and ready in under a minute.</p>
 
           <AnimatePresence>
             {error && (
@@ -241,43 +227,12 @@ export default function Signup() {
         <div className="auth-footer-note">
           No bank login required. Export your data to CSV anytime.
         </div>
+        <div className="auth-mobile-mark ev-art" aria-hidden="true">
+          <Wordmark stacked />
+        </div>
       </div>
 
-      <aside className="auth-right" aria-label="What is included">
-        <motion.div
-          className="auth-right-content"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: DURATION.slow, delay: 0.08, ease: EASE.out }}
-        >
-          <div className="auth-right-eyebrow">What is included</div>
-          <h2 className="auth-right-title">A calm workspace for daily money habits.</h2>
-          <p className="auth-right-subtitle">
-            Log purchases manually or from a receipt photo, track category ceilings, and inspect weekly spending habits.
-          </p>
-
-          <div className="auth-feature-list">
-            <div className="auth-feat">
-              <div className="auth-feat-icon" aria-hidden="true">
-                <ReceiptText size={18} />
-              </div>
-              <div>
-                <h4>Smart categorization</h4>
-                <p>Merchant names auto-suggest categories, and you can add your own custom tags anytime.</p>
-              </div>
-            </div>
-            <div className="auth-feat">
-              <div className="auth-feat-icon" aria-hidden="true">
-                <PieChart size={18} />
-              </div>
-              <div>
-                <h4>5-year wealth simulator</h4>
-                <p>Test how trimming your top spending category compounds over 12 and 60 months.</p>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-      </aside>
+      <AuthShowcase variant="signup" />
     </div>
   );
 }

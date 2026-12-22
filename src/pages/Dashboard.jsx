@@ -19,9 +19,8 @@ import MoneyAnalyzer from "../components/MoneyAnalyzer";
 import CashFlowCard from "../components/CashFlowCard";
 import { computeIntelligenceMetrics } from "../utils/intelligenceEngine";
 import { exportToCSV } from "../utils/exportCSV";
-import { isDateInPeriod, formatPeriodLabel, parseLocalDate } from "../utils/dateUtils";
+import { isDateInPeriod, formatPeriodLabel, parseLocalDate, getLocalMonth } from "../utils/dateUtils";
 import {
-  Wallet,
   ArrowRight,
   AlertTriangle,
   RefreshCw,
@@ -82,6 +81,12 @@ function Dashboard({
   };
 
   const periodLabel = formatPeriodLabel(month);
+  const isCurrentMonth = month === getLocalMonth();
+  const headerTitle = isCurrentMonth
+    ? [`${new Date().toLocaleDateString(undefined, { month: "long" })},`, "so far."]
+    : month === "All"
+    ? ["Everything,", "all time."]
+    : ["Looking back at", `${periodLabel}.`];
 
   // Interactive category filter from the Variance Matrix
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -139,16 +144,20 @@ function Dashboard({
   return (
     <div className="page-container">
       <PageHeader
-        eyebrow="Intelligence Overview"
-        title="Executive financial ledger"
-        subtitle={`Burn telemetry, AI forecasting, and category variance for ${periodLabel}.`}
+        eyebrow="Overview"
+        title={headerTitle}
+        subtitle={
+          isCurrentMonth
+            ? "What you have spent, what is left, and where the month is heading."
+            : `How ${periodLabel} went, category by category.`
+        }
         actions={
           <div className="dashboard-header-actions">
             <div className="dashboard-month-wrap" style={{ zIndex: 50 }}>
               <MonthSelector
                 value={month}
                 onChange={setMonth}
-                options={[{ label: "Full History", value: "All" }]}
+                options={[{ label: "All time", value: "All" }]}
               />
             </div>
             <button
@@ -156,7 +165,7 @@ function Dashboard({
               className="btn-secondary"
               onClick={() => exportToCSV(expenses, month)}
               disabled={periodExpenses.length === 0}
-              title="Export period ledger to CSV"
+              title="Download this period as a CSV file"
             >
               <Download size={15} aria-hidden="true" />
               <span>Export CSV</span>
@@ -202,17 +211,17 @@ function Dashboard({
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", flexWrap: "wrap" }}>
             <div>
               <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-main)" }}>
-                Edit monthly budget cap
+                Change your monthly budget
               </div>
               <div style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>
-                Updates your burn ceiling, safe-to-spend allowance, and forecast variance.
+                Used for your safe-to-spend amount and the month-end estimate.
               </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
               <input
                 type="number"
                 min="0"
-                aria-label="Monthly budget cap"
+                aria-label="Monthly budget"
                 value={tempBudget}
                 onChange={(e) => {
                   setTempBudget(e.target.value);
@@ -227,7 +236,7 @@ function Dashboard({
                   }
                 }}
                 autoFocus
-                style={{ width: "160px", minHeight: "40px", fontFamily: "var(--font-mono)" }}
+                style={{ width: "160px", minHeight: "40px" }}
               />
               <button
                 type="button"
@@ -312,9 +321,8 @@ function Dashboard({
       <section className="card card-static">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "18px", gap: "12px", flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <Wallet size={18} color="var(--primary)" aria-hidden="true" />
-            <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 700 }}>
-              {selectedCategory ? `Recent ledger · ${selectedCategory}` : "Recent ledger"}
+            <h3 className="ev-section-title">
+              {selectedCategory ? `Latest in ${selectedCategory}` : "Latest entries"}
             </h3>
           </div>
           <button
@@ -322,7 +330,7 @@ function Dashboard({
             className="btn-secondary"
             onClick={() => navigate("/expenses")}
           >
-            <span>Open full ledger</span>
+            <span>See all entries</span>
             <ArrowRight size={15} aria-hidden="true" />
           </button>
         </div>
@@ -332,13 +340,13 @@ function Dashboard({
         ) : filteredLedgerExpenses.length === 0 ? (
           <EmptyState
             type="dashboard"
-            title="Quiet period"
+            title="Nothing here yet"
             subtitle={
               selectedCategory
                 ? `No transactions recorded under ${selectedCategory} for ${periodLabel}.`
-                : "No expenses logged for this timeframe yet."
+                : "No spending logged for this period. Your first entry takes a few seconds."
             }
-            action={{ label: "Add transaction", onClick: () => navigate("/expenses") }}
+            action={{ label: "Add an entry", onClick: () => navigate("/expenses?new=1") }}
           />
         ) : (
           <ul className="expense-list content-reveal">
@@ -364,7 +372,7 @@ function Dashboard({
                     </div>
                   </div>
                   <div className="expense-item-amount font-mono-num">
-                    -{currency}{Number(exp.amount).toFixed(2)}
+                    -{currency}{Number(exp.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                 </li>
               ))}
@@ -397,18 +405,18 @@ function Dashboard({
             >
             <div style={{ display: "flex", alignItems: "center", gap: "12px", color: periodTotal >= effectiveBudget ? "var(--danger)" : "var(--warning)", marginBottom: "12px" }}>
               <AlertTriangle size={24} aria-hidden="true" />
-              <h2 id="budget-alert-title" style={{ margin: 0, fontSize: "20px", fontFamily: "var(--font-display)" }}>
-                {periodTotal >= effectiveBudget ? "Budget limit exceeded" : "Budget threshold reached"}
+              <h2 id="budget-alert-title" style={{ margin: 0, fontSize: "22px", fontWeight: 600 }}>
+                {periodTotal >= effectiveBudget ? "You have gone over budget" : "You are close to your budget"}
               </h2>
             </div>
             <p style={{ margin: "0 0 20px 0", color: "var(--text-muted)", fontSize: "14px", lineHeight: 1.55 }}>
               {periodTotal >= effectiveBudget
-                ? `You have crossed your budget target of ${currency}${effectiveBudget.toLocaleString()}. Review upcoming purchases or adjust your cap in Settings.`
-                : `You have used ${Math.round((periodTotal / effectiveBudget) * 100)}% of your budget target for ${periodLabel}.`}
+                ? `You have spent more than your ${currency}${effectiveBudget.toLocaleString()} budget. Check what is coming up, or change the budget in Settings.`
+                : `You have used ${Math.round((periodTotal / effectiveBudget) * 100)}% of your budget for ${periodLabel}.`}
             </p>
             <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
               <button type="button" className="btn-secondary" onClick={() => navigate("/settings")}>
-                Adjust cap
+                Change budget
               </button>
               <button
                 type="button"
@@ -416,7 +424,7 @@ function Dashboard({
                 onClick={() => setShowBudgetModal(false)}
                 autoFocus
               >
-                Dismiss
+                Got it
               </button>
             </div>
             </motion.div>

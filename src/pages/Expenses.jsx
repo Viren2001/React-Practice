@@ -23,7 +23,6 @@ import {
   Plus,
   X,
   Filter,
-  Activity,
   Check,
   AlertTriangle,
   ArrowDownLeft,
@@ -78,6 +77,13 @@ function Expenses({
   const [expenseToDelete, setExpenseToDelete] = useState(null);
   const searchInputRef = useRef(null);
   const toast = useToast();
+
+  // The "Add an entry" button links here with ?new=, also while this page is already open.
+  const newParam = searchParams.get("new");
+  if (newParam && !showForm) {
+    setShowForm(true);
+    if (newParam === INCOME_TYPE && kind !== INCOME_TYPE) setKind(INCOME_TYPE);
+  }
 
   // A ?new= link has done its job once the form is open; drop it so a refresh does not reopen it.
   useEffect(() => {
@@ -242,8 +248,8 @@ function Expenses({
     <div className="page-container">
       <PageHeader
         eyebrow="Ledger"
-        title="Transactions"
-        subtitle="Log spending and income, filter by date or amount, and export clean CSV snapshots."
+        title={["Everything in,", "everything out."]}
+        subtitle="Add what you spend and earn, find any entry in seconds, and download the lot whenever you like."
         actions={
           <>
             <button
@@ -257,8 +263,8 @@ function Expenses({
               }}
               className="btn-icon"
               style={{ color: "var(--danger)" }}
-              title="Clear all transactions"
-              aria-label="Clear all transactions"
+              title="Delete all entries"
+              aria-label="Delete all entries"
               disabled={expenses.length + incomes.length === 0}
             >
               <Trash2 size={18} />
@@ -267,7 +273,7 @@ function Expenses({
               type="button"
               onClick={handleExport}
               className="btn-icon"
-              title="Export filtered CSV"
+              title="Download these entries as a CSV file"
               aria-label="Export filtered CSV"
             >
               <Download size={18} />
@@ -285,7 +291,7 @@ function Expenses({
               ) : (
                 <>
                   <Plus size={16} aria-hidden="true" />
-                  <span>{isIncomeView ? "Add income" : "Add transaction"}</span>
+                  <span>{isIncomeView ? "Add income" : "Add spending"}</span>
                 </>
               )}
             </button>
@@ -358,7 +364,7 @@ function Expenses({
             <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
               <Plus size={18} color="var(--primary)" aria-hidden="true" />
               <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>
-                {isIncomeView ? "New income" : "New transaction"}
+                {isIncomeView ? "New income" : "New spending"}
               </h2>
             </div>
             <ExpenseForm
@@ -378,7 +384,7 @@ function Expenses({
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <Filter size={16} color="var(--primary)" aria-hidden="true" />
-            <h2 className="card-label" style={{ margin: 0 }}>Filters &amp; sorting</h2>
+            <h2 className="card-label" style={{ margin: 0 }}>Find entries</h2>
           </div>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <button
@@ -388,7 +394,7 @@ function Expenses({
               aria-expanded={showAdvancedFilters}
             >
               <Layers size={15} aria-hidden="true" />
-              <span>{showAdvancedFilters ? "Hide range filters" : "Amount & date range"}</span>
+              <span>{showAdvancedFilters ? "Fewer filters" : "More filters"}</span>
             </button>
             {isFilterActive && (
               <button type="button" className="btn-danger-soft" onClick={resetFilters}>
@@ -404,7 +410,7 @@ function Expenses({
             label="Period"
             value={month}
             onChange={(val) => setMonth(val)}
-            options={[{ label: "Full History", value: "All" }]}
+            options={[{ label: "All time", value: "All" }]}
           />
 
           <CustomDropdown
@@ -505,7 +511,7 @@ function Expenses({
           <input
             ref={searchInputRef}
             type="text"
-            aria-label="Search transactions by name, category or amount"
+            aria-label="Search entries by name, category or amount"
             placeholder={isIncomeView ? "Search source, category, amount" : "Search name, category, amount"}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
@@ -540,25 +546,19 @@ function Expenses({
       {/* Summary Bar */}
       <div className="ledger-summary-row">
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <Layers size={18} color="var(--primary)" aria-hidden="true" />
           {!isExpensesLoaded ? (
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <Skeleton variant="text" width={118} height={14} />
             </div>
           ) : (
-            <span className="card-label" style={{ margin: 0 }}>
-              Showing{" "}
-              <span className="font-mono-num" style={{ color: "var(--text-main)" }}>
-                {sortedExpenses.length}
-              </span>{" "}
+            <span className="ledger-count">
+              <span className="font-mono-num">{sortedExpenses.length}</span>{" "}
               {sortedExpenses.length === 1 ? "entry" : "entries"}
             </span>
           )}
         </div>
-        <div className="font-mono-num" style={{ fontSize: "22px", fontWeight: 700, color: "var(--primary)", display: "flex", alignItems: "center", gap: "8px" }}>
-          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-main)", fontWeight: 700 }}>
-            {isIncomeView ? "RECEIVED" : "TOTAL"}
-          </span>
+        <div className="ledger-total font-mono-num">
+          <span className="ledger-total-label">{isIncomeView ? "Received" : "Total"}</span>
           {!isExpensesLoaded ? (
             <Skeleton variant="text" width={96} height={24} />
           ) : (
@@ -574,8 +574,7 @@ function Expenses({
       <div className="card card-static">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Activity size={17} color="var(--primary)" aria-hidden="true" />
-            <h3 className="card-label" style={{ margin: 0 }}>Entries</h3>
+            <h3 className="ev-section-title">Entries</h3>
           </div>
           {isExpensesLoaded && sortedExpenses.length > 0 && (
             <button
@@ -596,7 +595,7 @@ function Expenses({
             type="search"
             title={
               debouncedSearch
-                ? "No matching transactions"
+                ? "Nothing matches"
                 : isIncomeView
                   ? "No income for this period"
                   : "No entries for this period"
@@ -796,7 +795,7 @@ function Expenses({
 
       <ConfirmDialog
         open={confirmMode === "all"}
-        title="Delete all transactions?"
+        title="Delete every entry?"
         description="This permanently removes every spending and income entry across all months in your account. This action cannot be undone."
         confirmLabel="Delete everything"
         onConfirm={async () => {

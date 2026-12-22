@@ -137,9 +137,9 @@ function Reports({
   return (
     <div className="page-container">
       <PageHeader
-        eyebrow="Analytics"
-        title="Reports & habits"
-        subtitle="Daily spend trajectory, category distribution, and weekday spending patterns."
+        eyebrow="Reports"
+        title={["Where the", "money went."]}
+        subtitle="Your spending day by day, by category and by weekday, so the patterns are easy to spot."
       />
 
       {syncError && (
@@ -161,15 +161,15 @@ function Reports({
       <div className="stats-grid">
         <div className="card card-static" style={{ zIndex: 50 }}>
           <MonthSelector
-            label="Analysis period"
+            label="Period"
             value={month}
             onChange={(val) => setMonth(val)}
-            options={[{ label: "Full History", value: "All" }]}
+            options={[{ label: "All time", value: "All" }]}
           />
         </div>
 
-        <div className="card card-static" style={{ borderLeft: "4px solid var(--primary)" }}>
-          <h3 className="card-label">Period volume</h3>
+        <div className="card card-static report-stat report-stat--ink">
+          <h3 className="card-label">Spent in this period</h3>
           {!isExpensesLoaded ? (
             <>
               <Skeleton variant="text" width="60%" height={34} style={{ marginBottom: "8px" }} />
@@ -181,13 +181,13 @@ function Reports({
                 {currency}
                 {periodTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
               </p>
-              <p className="card-subtext">Across {periodExpenses.length} transactions</p>
+              <p className="card-subtext">Across {periodExpenses.length} {periodExpenses.length === 1 ? "entry" : "entries"}</p>
             </div>
           )}
         </div>
 
-        <div className="card card-static" style={{ borderLeft: "4px solid var(--accent)" }}>
-          <h3 className="card-label">Lifetime total</h3>
+        <div className="card card-static report-stat">
+          <h3 className="card-label">Spent since you started</h3>
           {!isExpensesLoaded ? (
             <>
               <Skeleton variant="text" width="60%" height={34} style={{ marginBottom: "8px" }} />
@@ -199,7 +199,7 @@ function Reports({
                 {currency}
                 {total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
               </p>
-              <p className="card-subtext">All recorded entries ({expenses.length})</p>
+              <p className="card-subtext">{expenses.length} {expenses.length === 1 ? "entry" : "entries"} in total</p>
             </div>
           )}
         </div>
@@ -225,7 +225,7 @@ function Reports({
       />
 
       <div className="card chart-main-card card-static">
-        <h3 className="card-title">Daily spending trend</h3>
+        <h3 className="card-title">Day by day</h3>
         {!isExpensesLoaded ? (
           <ForecastChartSkeleton style={{ height: "320px" }} />
         ) : timeData.length > 0 ? (
@@ -277,8 +277,8 @@ function Reports({
         ) : (
           <EmptyState
             type="reports"
-            title="No trend data for this period"
-            subtitle="Choose another month or log expenses to generate the spending timeline."
+            title="Nothing to draw yet"
+            subtitle="Pick another period, or add a few entries to see your days."
             hideAction
           />
         )}
@@ -286,14 +286,14 @@ function Reports({
 
       <div className="charts-grid">
         <div className="card card-static">
-          <h3 className="card-title">Category breakdown</h3>
+          <h3 className="card-title">By category</h3>
           {!isExpensesLoaded ? (
             <DonutChartSkeleton />
           ) : pieData.length === 0 ? (
             <EmptyState
               type="reports"
-              title="No category data"
-              subtitle="Log transactions in this period to break down spending by category."
+              title="No categories yet"
+              subtitle="Add entries in this period to see how they split."
               hideAction
             />
           ) : (
@@ -339,7 +339,7 @@ function Reports({
         </div>
 
         <div className="card card-static">
-          <h3 className="card-title">Weekday spending pattern</h3>
+          <h3 className="card-title">By weekday</h3>
           {!isExpensesLoaded ? (
             <RadarChartSkeleton />
           ) : radarData.every((d) => d.amount === 0) ? (

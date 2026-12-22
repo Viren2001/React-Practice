@@ -38,7 +38,7 @@ describe("Expense CRUD smoke tests", () => {
     fireEvent.change(screen.getByPlaceholderText("0.00"), {
       target: { value: "12.5" }
     });
-    fireEvent.click(screen.getByRole("button", { name: "Add Transaction" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add spending" }));
 
     expect(addExpense).toHaveBeenCalledTimes(1);
     expect(addExpense.mock.calls[0][0]).toEqual(

@@ -92,11 +92,11 @@ describe("Expenses ledger income", () => {
 
   it("finds entries by category and amount, not only by name", async () => {
     renderLedger();
-    fireEvent.change(screen.getByLabelText(/Search transactions/), { target: { value: "transport" } });
+    fireEvent.change(screen.getByLabelText(/Search entries/), { target: { value: "transport" } });
     await waitFor(() => expect(screen.queryByText("Coffee")).not.toBeInTheDocument());
     expect(screen.getByText("Train")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/Search transactions/), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText(/Search entries/), { target: { value: "4" } });
     await waitFor(() => expect(screen.getByText("Coffee")).toBeInTheDocument());
   });
 });

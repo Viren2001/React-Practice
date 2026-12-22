@@ -81,11 +81,11 @@ export default function MoneyAnalyzer({
     let statusBadgeClass = "badge-optimal";
 
     if (overallScore < 50) {
-      statusLabel = "High burn risk";
+      statusLabel = "Spending too fast";
       statusColor = "var(--danger)";
       statusBadgeClass = "badge-risk";
     } else if (overallScore < 75) {
-      statusLabel = "Watch spending pace";
+      statusLabel = "Slow down a little";
       statusColor = "var(--warning)";
       statusBadgeClass = "badge-moderate";
     }
@@ -134,22 +134,18 @@ export default function MoneyAnalyzer({
   }, [monthlyIncome, targetSavingsRate, investmentReturn, cutbackPercent, metrics]);
 
   const tabs = [
-    { id: "score", label: "Health Score", icon: Award },
+    { id: "score", label: "Health score", icon: Award },
     { id: "simulator", label: "Simulator", icon: Calculator },
-    { id: "runway", label: "Daily Cap", icon: Compass },
-    { id: "leaks", label: "Category Share", icon: PieChartIcon },
+    { id: "runway", label: "Daily limit", icon: Compass },
+    { id: "leaks", label: "Biggest shares", icon: PieChartIcon },
   ];
 
   return (
     <section className="money-analyzer-container" aria-label="Spending health and savings simulator">
       <div className="money-analyzer-header">
         <div>
-          <h3 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: "20px", fontWeight: 700 }}>
-            Spending Health &amp; Projections
-          </h3>
-          <p style={{ margin: "4px 0 0 0", color: "var(--text-muted)", fontSize: "13px" }}>
-            Live pacing score, daily safe spend cap, and 5-year compounding estimates.
-          </p>
+          <h3 className="ev-section-title">How healthy is your spending?</h3>
+          <p className="ev-section-sub">A score for this period, a daily limit, and what saving a little more could add up to.</p>
         </div>
 
         <div className="money-analyzer-tabs" role="tablist" aria-label="Analysis views">
@@ -259,7 +255,7 @@ export default function MoneyAnalyzer({
                 <div style={{ background: "var(--bg-input)", padding: "16px", borderRadius: "var(--radius-md)", border: "1px solid var(--border)" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "var(--primary)", marginBottom: "8px" }}>
                     <Wallet size={16} aria-hidden="true" />
-                    <span className="card-label" style={{ margin: 0 }}>Budget compliance</span>
+                    <span className="card-label" style={{ margin: 0 }}>Budget used</span>
                   </div>
                   <div className="font-mono-num" style={{ fontSize: "18px", fontWeight: 700, color: "var(--text-main)" }}>
                     {metrics.effectiveBudget > 0
@@ -269,28 +265,28 @@ export default function MoneyAnalyzer({
                   </div>
                   <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "var(--text-muted)" }}>
                     {metrics.totalSpent <= metrics.effectiveBudget
-                      ? "Within your target ceiling."
-                      : "Above your target ceiling."}
+                      ? "Within your daily limit."
+                      : "Above your daily limit."}
                   </p>
                 </div>
 
                 <div style={{ background: "var(--bg-input)", padding: "16px", borderRadius: "var(--radius-md)", border: "1px solid var(--border)" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "var(--success)", marginBottom: "8px" }}>
                     <TrendingUp size={16} aria-hidden="true" />
-                    <span className="card-label" style={{ margin: 0 }}>Daily burn rate</span>
+                    <span className="card-label" style={{ margin: 0 }}>Per day</span>
                   </div>
                   <div className="font-mono-num" style={{ fontSize: "18px", fontWeight: 700, color: "var(--text-main)" }}>
                     {currency}{metrics.dailyAvg.toFixed(0)} <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>/ day</span>
                   </div>
                   <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "var(--text-muted)" }}>
-                    Target ceiling: {currency}{metrics.safeDailyLimit.toFixed(0)}/day
+                    Daily limit: {currency}{metrics.safeDailyLimit.toFixed(0)}
                   </p>
                 </div>
 
                 <div style={{ background: "var(--bg-input)", padding: "16px", borderRadius: "var(--radius-md)", border: "1px solid var(--border)" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "var(--accent-text)", marginBottom: "8px" }}>
                     <Layers size={16} aria-hidden="true" />
-                    <span className="card-label" style={{ margin: 0 }}>Top category share</span>
+                    <span className="card-label" style={{ margin: 0 }}>Biggest category</span>
                   </div>
                   <div style={{ fontSize: "18px", fontWeight: 700, color: "var(--text-main)" }}>
                     {metrics.topCategory[0]}{" "}
@@ -469,8 +465,8 @@ export default function MoneyAnalyzer({
                 </div>
                 <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: 0 }}>
                   {metrics.effectiveBudget - metrics.totalSpent >= 0
-                    ? "Remaining headroom before reaching your target cap."
-                    : "Exceeded target cap for this period."}
+                    ? "Left before you reach your budget."
+                    : "You are past your budget for this period."}
                 </p>
               </div>
             </motion.div>

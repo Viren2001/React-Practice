@@ -308,7 +308,7 @@ export function computeIntelligenceMetrics({
     })
     .sort((a, b) => b.mtdSpend - a.mtdSpend);
 
-  // AI Executive Brief (3-4 structured, confidence-tagged findings)
+  // "Worth knowing" on the dashboard: up to four plain findings about the period.
   const executiveBrief = [];
 
   if (periodExpenses.length > 0) {
@@ -319,11 +319,11 @@ export function computeIntelligenceMetrics({
         id: "pace-forecast",
         severity: isOver ? "action" : "healthy",
         confidence: `${forecastConfidence}% conf.`,
-        impact: `${isOver ? "+" : "-"}${currency}${Math.abs(diff).toLocaleString(undefined, { maximumFractionDigits: 0 })} EOM`,
-        title: isOver ? "Projected budget overrun" : "Surplus trajectory on track",
+        impact: `${currency}${Math.abs(diff).toLocaleString(undefined, { maximumFractionDigits: 0 })} ${isOver ? "over" : "under"}`,
+        title: isOver ? "On course to go over budget" : "On course to stay under budget",
         summary: isOver
-          ? `At ${currency}${blendedDailyRate.toFixed(0)}/day blended burn, month-end spend will reach ${currency}${projectedEom.toLocaleString(undefined, { maximumFractionDigits: 0 })} against your ${currency}${effectiveBudget.toLocaleString()} cap.`
-          : `Current burn pace projects ${currency}${projectedEom.toLocaleString(undefined, { maximumFractionDigits: 0 })}, leaving ${currency}${Math.abs(diff).toLocaleString(undefined, { maximumFractionDigits: 0 })} under your cap.`,
+          ? `At about ${currency}${blendedDailyRate.toFixed(0)} a day, the month should end near ${currency}${projectedEom.toLocaleString(undefined, { maximumFractionDigits: 0 })}, above your ${currency}${effectiveBudget.toLocaleString()} budget.`
+          : `At this pace the month should end near ${currency}${projectedEom.toLocaleString(undefined, { maximumFractionDigits: 0 })}, ${currency}${Math.abs(diff).toLocaleString(undefined, { maximumFractionDigits: 0 })} under your budget.`,
       });
     } else if (spendDeltaPct !== null) {
       const isUp = spendDeltaPct > 10;
@@ -331,9 +331,9 @@ export function computeIntelligenceMetrics({
         id: "period-delta",
         severity: isUp ? "watch" : "healthy",
         confidence: "100% actual",
-        impact: `${spendDeltaPct >= 0 ? "+" : ""}${spendDeltaPct.toFixed(1)}% vs prior`,
-        title: isUp ? "Period burn accelerated" : "Controlled period spend",
-        summary: `Total spend of ${currency}${periodTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })} is ${Math.abs(spendDeltaPct).toFixed(1)}% ${spendDeltaPct >= 0 ? "higher" : "lower"} than the prior period.`,
+        impact: `${spendDeltaPct >= 0 ? "+" : ""}${spendDeltaPct.toFixed(1)}% on last period`,
+        title: isUp ? "Spending went up" : "Spending held steady",
+        summary: `You spent ${currency}${periodTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}, ${Math.abs(spendDeltaPct).toFixed(1)}% ${spendDeltaPct >= 0 ? "more" : "less"} than the period before.`,
       });
     }
 
@@ -344,9 +344,9 @@ export function computeIntelligenceMetrics({
         id: "cat-drift",
         severity: driftingCat.variancePct > 30 ? "action" : "watch",
         confidence: "89% conf.",
-        impact: `+${driftingCat.variancePct.toFixed(0)}% drift`,
-        title: `${driftingCat.category} outpacing baseline`,
-        summary: `${driftingCat.category} accounts for ${driftingCat.sharePct.toFixed(0)}% of spend and is pacing ${driftingCat.variancePct.toFixed(0)}% above its ${driftingCat.budgetCap > 0 ? "category cap" : "3-month average"}.`,
+        impact: `+${driftingCat.variancePct.toFixed(0)}%`,
+        title: `${driftingCat.category} is running high`,
+        summary: `${driftingCat.category} is ${driftingCat.sharePct.toFixed(0)}% of your spending and ${driftingCat.variancePct.toFixed(0)}% above its ${driftingCat.budgetCap > 0 ? "budget" : "usual three-month level"}.`,
       });
     }
 
@@ -361,8 +361,8 @@ export function computeIntelligenceMetrics({
           severity: "watch",
           confidence: "94% conf.",
           impact: `${(ratio * 100).toFixed(0)}% of total`,
-          title: `Concentration spike: ${largest.name}`,
-          summary: `Single ${largest.category} transaction of ${currency}${Number(largest.amount).toLocaleString()} represents ${(ratio * 100).toFixed(0)}% of this period's ledger.`,
+          title: `One big entry: ${largest.name}`,
+          summary: `This ${largest.category} entry of ${currency}${Number(largest.amount).toLocaleString()} is ${(ratio * 100).toFixed(0)}% of everything you spent this period.`,
         });
       }
     }
@@ -374,9 +374,9 @@ export function computeIntelligenceMetrics({
         id: "recurring-base",
         severity: "healthy",
         confidence: "98% conf.",
-        impact: `${(recurringRatio * 100).toFixed(0)}% fixed`,
-        title: `${recurringExpenses.length} recurring commitments`,
-        summary: `Fixed recurring items total ${currency}${recTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}, leaving ${currency}${(periodTotal - recTotal).toLocaleString(undefined, { maximumFractionDigits: 0 })} in discretionary spend.`,
+        impact: `${(recurringRatio * 100).toFixed(0)}% repeats`,
+        title: `${recurringExpenses.length} repeating ${recurringExpenses.length === 1 ? "payment" : "payments"}`,
+        summary: `Repeating payments come to ${currency}${recTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}. The other ${currency}${(periodTotal - recTotal).toLocaleString(undefined, { maximumFractionDigits: 0 })} is everyday spending.`,
       });
     }
   }

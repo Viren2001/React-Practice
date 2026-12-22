@@ -40,6 +40,7 @@ import { INCOME_CATEGORIES, isIncome } from "./utils/transactionTypes";
 import "./App.css";
 import "./styles/Auth.css";
 import "./styles/app-shell.css";
+import "./styles/studio.css";
 
 // Signed-in users never need the landing page or its scroll libraries.
 const Landing = lazy(() => import("./pages/Landing"));
