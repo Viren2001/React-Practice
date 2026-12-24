@@ -216,6 +216,16 @@ export default function TelemetryStrip({
       </>
     );
 
+  // Lets the CSS shrink long amounts so they stay inside their card.
+  const valueLength = (card) => {
+    if (card.isUnset) return { "--chars": 1 };
+    const digits = Number(card.value || 0).toLocaleString(undefined, {
+      minimumFractionDigits: card.decimals,
+      maximumFractionDigits: card.decimals,
+    });
+    return { "--chars": `${card.prefix || ""}${digits}${card.suffix || ""}`.length };
+  };
+
   return (
     <section className="ev-pulse content-reveal" aria-label="This period at a glance">
       <div className="ev-pulse-hero">
@@ -223,7 +233,7 @@ export default function TelemetryStrip({
           <span className="ev-pulse-label">{hero.label}</span>
           {hero.delta}
         </div>
-        <div className="ev-pulse-value font-mono-num">{renderValue(hero)}</div>
+        <div className="ev-pulse-value font-mono-num" style={valueLength(hero)}>{renderValue(hero)}</div>
         {hero.sparkline && <MicroSparkline data={hero.sparkline} color="currentColor" width={220} height={56} />}
         <div className="ev-pulse-budget">
           {usedPct !== null && (
@@ -256,7 +266,7 @@ export default function TelemetryStrip({
               <span className="ev-pulse-label">{card.label}</span>
               {card.delta}
             </div>
-            <div className="ev-pulse-cell-value font-mono-num">{renderValue(card)}</div>
+            <div className="ev-pulse-cell-value font-mono-num" style={valueLength(card)}>{renderValue(card)}</div>
             <div className="ev-pulse-sub">{card.sub}</div>
           </div>
         ))}
