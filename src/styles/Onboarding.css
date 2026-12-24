@@ -436,6 +436,15 @@
 }
 
 @media (max-width: 359px) {
+  .onboarding-progress,
+  .onboarding-progress-step {
+    gap: 3px;
+  }
+
+  .onboarding-progress-step + .onboarding-progress-step::before {
+    width: 6px;
+  }
+
   .onboarding-currency-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

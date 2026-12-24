@@ -394,6 +394,8 @@
 
 /* The rest of the page settles in after the heading. */
 .page-container > :not(.page-header-row, .modal-overlay, [role="dialog"]) { animation: evFadeUp 0.8s var(--ease-out-soft) both; }
+/* Each animated section is its own layer: raise the one with an open menu above the sections after it. */
+.page-container > :has(.month-selector-menu, .custom-dropdown-menu):not(.modal-overlay, [role="dialog"]) { position: relative; z-index: 30; }
 .page-container > :nth-child(2) { animation-delay: 0.16s; }
 .page-container > :nth-child(3) { animation-delay: 0.22s; }
 .page-container > :nth-child(4) { animation-delay: 0.28s; }
@@ -481,6 +483,9 @@
 }
 .dark .ev-pulse-hero { background: var(--bg-subtle); }
 
+.ev-pulse-hero,
+.ev-pulse-cell { container-type: inline-size; }
+
 .ev-pulse-top {
   display: flex;
   align-items: flex-start;
@@ -493,7 +498,7 @@
 .ev-pulse-value {
   margin-top: auto;
   padding-top: 28px;
-  font-size: clamp(3rem, 6vw, 5.6rem);
+  font-size: min(clamp(3rem, 6vw, 5.6rem), calc(100cqi / (var(--chars, 8) * 0.5)));
   font-weight: 500;
   line-height: 0.95;
   letter-spacing: -0.06em;
@@ -577,7 +582,7 @@
 .ev-pulse-cell-value {
   margin-top: auto;
   padding-top: 22px;
-  font-size: clamp(1.75rem, 2.8vw, 2.5rem);
+  font-size: min(clamp(1.75rem, 2.8vw, 2.5rem), calc(100cqi / (var(--chars, 8) * 0.5)));
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.05em;
@@ -595,7 +600,7 @@
 @media (max-width: 420px) {
   .ev-pulse-grid { gap: 8px; }
   .ev-pulse-cell { padding: 16px 14px; border-radius: 16px; }
-  .ev-pulse-cell-value { font-size: clamp(1.35rem, 7vw, 1.75rem); }
+  .ev-pulse-cell-value { font-size: min(clamp(1.35rem, 7vw, 1.75rem), calc(100cqi / (var(--chars, 8) * 0.5))); }
   .ev-pulse-cell .ev-pulse-top { flex-direction: column; gap: 6px; }
   .ev-pulse-sub { font-size: 12.5px; }
   .ev-pulse-hero .telemetry-sparkline { display: none; }
@@ -776,11 +781,17 @@
 .verify-banner { border-radius: 16px; }
 
 /* ---------- Small-phone fixes ---------- */
-input[type="date"] { min-width: 0; }
+/* iOS sizes date fields to their content, which pushes them past the card. */
+input[type="date"] { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .form-group > div:has(> input[type="date"]),
 .form-group > div:has(> input[type="number"]) { flex-wrap: wrap; }
-.form-group > div > input[type="date"],
-.form-group > div > input[type="number"] { flex: 1 1 130px; }
+.form-group > div > input[type="date"] { flex: 1 1 130px; }
+.form-group > div > input[type="number"] { flex: 1 1 90px; }
+@media (max-width: 420px) {
+  .form-group > div:has(> input[type="date"] ~ input[type="date"]) { flex-direction: column; align-items: stretch !important; }
+  .form-group > div:has(> input[type="date"] ~ input[type="date"]) > input { flex: none; }
+}
 
 @media (max-width: 560px) {
   .ledger-kind-switch button { min-width: 0; padding-inline: 10px; font-size: 14px; }

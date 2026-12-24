@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useId } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect, useId } from "react";
 import { ChevronLeft, ChevronRight, ChevronDown, Calendar, Globe, Clock, Layers } from "lucide-react";
 import { formatPeriodLabel } from "../utils/dateUtils";
 
@@ -7,11 +7,13 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 const QUARTERS = ["Q1", "Q2", "Q3", "Q4"];
+const SCREEN_MARGIN = 12;
 
 const MonthSelector = ({ value, onChange, label, options = [] }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
   const triggerRef = useRef(null);
+  const menuRef = useRef(null);
   const dialogId = useId();
   const labelId = useId();
 
@@ -45,6 +47,22 @@ const MonthSelector = ({ value, onChange, label, options = [] }) => {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
+  }, [isOpen]);
+
+  // The menu can be wider than its button, so slide it left when it would run off the screen.
+  useLayoutEffect(() => {
+    if (!isOpen) return undefined;
+    const keepOnScreen = () => {
+      const menu = menuRef.current;
+      const container = dropdownRef.current;
+      if (!menu || !container) return;
+      const start = container.getBoundingClientRect().left;
+      const maxStart = document.documentElement.clientWidth - SCREEN_MARGIN - menu.offsetWidth;
+      menu.style.left = `${Math.min(0, Math.max(SCREEN_MARGIN, maxStart) - start)}px`;
+    };
+    keepOnScreen();
+    window.addEventListener("resize", keepOnScreen);
+    return () => window.removeEventListener("resize", keepOnScreen);
   }, [isOpen]);
 
   const handleSelect = (newValue) => {
@@ -102,7 +120,7 @@ const MonthSelector = ({ value, onChange, label, options = [] }) => {
       </button>
 
       {isOpen && (
-        <div id={dialogId} role="dialog" aria-label="Choose reporting period" className="month-selector-menu">
+        <div ref={menuRef} id={dialogId} role="dialog" aria-label="Choose reporting period" className="month-selector-menu">
           <div className="month-selector-tabs" role="tablist" aria-label="Period granularity">
             {["month", "quarter", "year"].map((type) => (
               <button
