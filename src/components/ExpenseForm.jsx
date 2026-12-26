@@ -79,11 +79,13 @@ function ExpenseForm({ addExpense, categories = [], addCategory, deleteCategory,
     if (errors.name) setErrors((prev) => ({ ...prev, name: "" }));
 
     if (!hasManuallyChangedCategory && !isIncomeForm) {
-      const suggestedCategory = autoCategorize(newName);
-      if (suggestedCategory && categories.includes(suggestedCategory)) {
+      const suggestedCategory = autoCategorize(newName, categories);
+      if (suggestedCategory) {
         setCategory(suggestedCategory);
         setIsAutoSuggesting(true);
-      } else {
+      } else if (isAutoSuggesting) {
+        // The earlier match was only part of a longer word, such as "car" in "cardigan".
+        setCategory(categories[0] || "Food");
         setIsAutoSuggesting(false);
       }
     }

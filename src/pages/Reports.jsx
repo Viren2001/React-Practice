@@ -2,21 +2,17 @@ import React, { useState, useEffect } from "react";
 import MonthSelector from "../components/MonthSelector";
 import PageHeader from "../components/PageHeader";
 import MoneyAnalyzer from "../components/MoneyAnalyzer";
+import DepositWall from "../components/DepositWall";
 import CashFlowChart from "../components/CashFlowChart";
 import EmptyState from "../components/EmptyState";
 import Skeleton, {
   ForecastChartSkeleton,
-  DonutChartSkeleton,
   RadarChartSkeleton,
 } from "../components/Skeleton";
 import { getLocalMonth, isDateInPeriod, parseLocalDate } from "../utils/dateUtils";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import {
-  PieChart,
-  Pie,
-  Cell,
   Tooltip,
-  Legend,
   ResponsiveContainer,
   AreaChart,
   Area,
@@ -30,17 +26,6 @@ import {
   CartesianGrid,
 } from "recharts";
 
-const CHART_COLORS = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
-  "var(--chart-6)",
-  "var(--chart-7)",
-  "var(--chart-8)",
-];
-
 function Reports({
   expenses = [],
   incomes = [],
@@ -50,6 +35,9 @@ function Reports({
   month: propMonth,
   currency = "₹",
   budget = 0,
+  categoryBudgets = {},
+  setCategory,
+  setMonth: setLedgerMonth,
 }) {
   const [month, setMonth] = useState(propMonth || getLocalMonth());
   const [prevPropMonth, setPrevPropMonth] = useState(propMonth);
@@ -76,15 +64,6 @@ function Reports({
     if (parts.length === 1) effectiveBudget = budget * 12;
     else if (parts[1].startsWith("Q")) effectiveBudget = budget * 3;
   }
-
-  const categoryTotals = periodExpenses.reduce((acc, e) => {
-    const cat = e.category || "Other";
-    acc[cat] = (acc[cat] || 0) + Number(e.amount);
-    return acc;
-  }, {});
-  const pieData = Object.entries(categoryTotals)
-    .map(([name, value]) => ({ name, value }))
-    .sort((a, b) => b.value - a.value);
 
   const dailyTotals = {};
   periodExpenses.forEach((exp) => {
@@ -135,11 +114,18 @@ function Reports({
   );
 
   return (
-    <div className="page-container">
+    <div className="page-container vault-page">
       <PageHeader
         eyebrow="Reports"
         title={["Where the", "money went."]}
         subtitle="Your spending day by day, by category and by weekday, so the patterns are easy to spot."
+        actions={
+          <MonthSelector
+            value={month}
+            onChange={(val) => setMonth(val)}
+            options={[{ label: "All time", value: "All" }]}
+          />
+        }
       />
 
       {syncError && (
@@ -159,15 +145,6 @@ function Reports({
 
       {/* Summary Row */}
       <div className="stats-grid">
-        <div className="card card-static" style={{ zIndex: 50 }}>
-          <MonthSelector
-            label="Period"
-            value={month}
-            onChange={(val) => setMonth(val)}
-            options={[{ label: "All time", value: "All" }]}
-          />
-        </div>
-
         <div className="card card-static report-stat report-stat--ink">
           <h3 className="card-label">Spent in this period</h3>
           {!isExpensesLoaded ? (
@@ -177,9 +154,9 @@ function Reports({
             </>
           ) : (
             <div className="content-reveal">
-              <p className="stats-value primary">
+              <p className="stats-value primary" style={{ "--chars": periodTotal.toFixed(2).length + 3 }}>
                 {currency}
-                {periodTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                {periodTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
               <p className="card-subtext">Across {periodExpenses.length} {periodExpenses.length === 1 ? "entry" : "entries"}</p>
             </div>
@@ -195,15 +172,44 @@ function Reports({
             </>
           ) : (
             <div className="content-reveal">
-              <p className="stats-value">
+              <p className="stats-value" style={{ "--chars": total.toFixed(2).length + 3 }}>
                 {currency}
-                {total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                {total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
               <p className="card-subtext">{expenses.length} {expenses.length === 1 ? "entry" : "entries"} in total</p>
             </div>
           )}
         </div>
       </div>
+
+      {/* Categories as deposit boxes */}
+      <section className="report-wall" aria-labelledby="wall-title">
+        <div className="report-wall-head">
+          <h2 id="wall-title" className="ev-section-title">The deposit wall</h2>
+          <p className="ev-section-sub">Every category is a box, biggest first. Open one to see what is inside.</p>
+        </div>
+        {!isExpensesLoaded ? (
+          <Skeleton height={360} radius="24px" />
+        ) : periodExpenses.length === 0 ? (
+          <EmptyState
+            type="reports"
+            title="The boxes are empty"
+            subtitle="Add entries in this period to see how your spending splits."
+            hideAction
+          />
+        ) : (
+          <DepositWall
+            key={month}
+            expenses={periodExpenses}
+            limits={month.length === 7 && !month.includes("Q") ? categoryBudgets : {}}
+            currency={currency}
+            onOpenLedger={(name) => {
+              setCategory?.(name);
+              setLedgerMonth?.(month);
+            }}
+          />
+        )}
+      </section>
 
       {/* Money Analyzer */}
       <MoneyAnalyzer
@@ -224,102 +230,33 @@ function Reports({
         isMobile={isMobile}
       />
 
-      <div className="card chart-main-card card-static">
-        <h3 className="card-title">Day by day</h3>
-        {!isExpensesLoaded ? (
-          <ForecastChartSkeleton style={{ height: "320px" }} />
-        ) : timeData.length > 0 ? (
-          <div className="chart-container content-reveal" style={{ height: "320px" }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={timeData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: "var(--text-muted)", fontSize: 12 }} />
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(val) => `${currency}${val}`}
-                  tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                />
-                <Tooltip
-                  formatter={(value) => [
-                    `${currency}${parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-                    "Spent",
-                  ]}
-                  contentStyle={{
-                    backgroundColor: "var(--bg-card)",
-                    border: "1px solid var(--border-strong)",
-                    borderRadius: "10px",
-                    color: "var(--text-main)",
-                    boxShadow: "var(--shadow-md)",
-                    fontWeight: 600,
-                  }}
-                  itemStyle={{ color: "var(--primary)", fontWeight: 700 }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="total"
-                  stroke="var(--primary)"
-                  strokeWidth={2.5}
-                  fillOpacity={1}
-                  fill="url(#colorTotal)"
-                  animationDuration={650}
-                  animationEasing="ease-out"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        ) : (
-          <EmptyState
-            type="reports"
-            title="Nothing to draw yet"
-            subtitle="Pick another period, or add a few entries to see your days."
-            hideAction
-          />
-        )}
-      </div>
-
       <div className="charts-grid">
-        <div className="card card-static">
-          <h3 className="card-title">By category</h3>
+        <div className="card chart-main-card card-static">
+          <h3 className="card-title">Day by day</h3>
           {!isExpensesLoaded ? (
-            <DonutChartSkeleton />
-          ) : pieData.length === 0 ? (
-            <EmptyState
-              type="reports"
-              title="No categories yet"
-              subtitle="Add entries in this period to see how they split."
-              hideAction
-            />
-          ) : (
-            <div className="chart-container content-reveal" style={{ height: "300px" }}>
+            <ForecastChartSkeleton style={{ height: "320px" }} />
+          ) : timeData.length > 0 ? (
+            <div className="chart-container content-reveal" style={{ height: "320px" }}>
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={pieData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={62}
-                    outerRadius={96}
-                    paddingAngle={4}
-                    dataKey="value"
-                    stroke="none"
-                    label={isMobile ? false : ({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                    labelLine={isMobile ? false : { stroke: "var(--text-muted)", strokeWidth: 1 }}
-                  >
-                    {pieData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                    ))}
-                  </Pie>
+                <AreaChart data={timeData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                  <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: "var(--text-muted)", fontSize: 12 }} />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(val) => `${currency}${val}`}
+                    tick={{ fill: "var(--text-muted)", fontSize: 12 }}
+                  />
                   <Tooltip
                     formatter={(value) => [
                       `${currency}${parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-                      "Total",
+                      "Spent",
                     ]}
                     contentStyle={{
                       backgroundColor: "var(--bg-card)",
@@ -329,12 +266,28 @@ function Reports({
                       boxShadow: "var(--shadow-md)",
                       fontWeight: 600,
                     }}
-                    itemStyle={{ color: "var(--text-main)", fontWeight: 700 }}
+                    itemStyle={{ color: "var(--primary)", fontWeight: 700 }}
                   />
-                  <Legend iconType="circle" />
-                </PieChart>
+                  <Area
+                    type="monotone"
+                    dataKey="total"
+                    stroke="var(--primary)"
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#colorTotal)"
+                    animationDuration={650}
+                    animationEasing="ease-out"
+                  />
+                </AreaChart>
               </ResponsiveContainer>
             </div>
+          ) : (
+            <EmptyState
+              type="reports"
+              title="Nothing to draw yet"
+              subtitle="Pick another period, or add a few entries to see your days."
+              hideAction
+            />
           )}
         </div>
 

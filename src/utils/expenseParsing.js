@@ -1,3 +1,4 @@
+import { autoCategorize } from "./autoCategorize";
 import { getLocalDate, parseLocalDate } from "./dateUtils";
 
 function isRealDate(value) {
@@ -25,21 +26,11 @@ export function sanitizeParsedExpense(raw, categories = []) {
   };
 }
 
-const KEYWORDS = {
-  Food: ["food", "pizza", "burger", "drink", "coffee", "chai", "lunch", "dinner", "restaurant", "swiggy", "zomato", "biryani", "coke"],
-  Transport: ["uber", "ola", "auto", "bus", "train", "metro", "petrol", "fuel", "gas", "ride", "taxi"],
-  Shopping: ["amazon", "flipkart", "clothes", "shoes", "shirt", "mall", "shopping", "gift"],
-  Entertainment: ["movie", "netflix", "game", "gaming", "hotstar", "club", "party"],
-  Bills: ["recharge", "electricity", "bill", "rent", "wifi", "internet", "subscription"],
-};
-
 /** Offline keyword parser used when the AI backend is not enabled. */
-export function parseExpenseOffline(text) {
+export function parseExpenseOffline(text, categories) {
   const lowerText = text.toLowerCase();
   const amount = text.match(/\d[\d,]*(\.\d+)?/)?.[0];
-  const category = Object.keys(KEYWORDS).find((cat) =>
-    KEYWORDS[cat].some((word) => lowerText.includes(word))
-  );
+  const category = autoCategorize(text, categories);
 
   let name;
   if (lowerText.includes(" on ")) {

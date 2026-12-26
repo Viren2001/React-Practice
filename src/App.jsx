@@ -33,7 +33,9 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import AnimatedPage from "./components/AnimatedPage";
+import VaultFooter from "./components/VaultFooter";
 import { readCachedSettings, writeCachedSettings, clearCachedSettings } from "./utils/dataCache";
+import { DEFAULT_CATEGORIES } from "./utils/categories";
 import { getLocalMonth } from "./utils/dateUtils";
 import { getDueRecurringExpenses } from "./utils/recurring";
 import { INCOME_CATEGORIES, isIncome } from "./utils/transactionTypes";
@@ -41,22 +43,10 @@ import "./App.css";
 import "./styles/Auth.css";
 import "./styles/app-shell.css";
 import "./styles/studio.css";
+import "./styles/vault.css";
 
 // Signed-in users never need the landing page or its scroll libraries.
 const Landing = lazy(() => import("./pages/Landing"));
-
-const DEFAULT_CATEGORIES = [
-  "Food",
-  "Transport",
-  "Shopping",
-  "Bills",
-  "Entertainment",
-  "Health",
-  "Education",
-  "Housing",
-  "Work",
-  "Other",
-];
 
 const MAX_BATCH_SIZE = 500;
 
@@ -178,7 +168,8 @@ function AppLayout() {
           if (data.categories) {
             const missingCategories = DEFAULT_CATEGORIES.filter((cat) => !data.categories.includes(cat));
             if (missingCategories.length > 0) {
-              resolvedCategories = [...data.categories, ...missingCategories];
+              // Keep "Other" at the end of the list.
+              resolvedCategories = [...data.categories.filter((cat) => cat !== "Other"), ...missingCategories.filter((cat) => cat !== "Other"), "Other"];
               setCategories(resolvedCategories);
               try {
                 await updateDoc(docRef, { categories: resolvedCategories });
@@ -702,6 +693,7 @@ function AppLayout() {
             <Outlet context={outletContext} />
           </AnimatedPage>
         </main>
+        {showAppShell && <VaultFooter />}
 
         {isAppVisible && shouldShowOnboarding && (
           <OnboardingWizard

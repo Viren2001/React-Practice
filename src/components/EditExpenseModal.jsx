@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { X, AlertCircle, RefreshCw } from "lucide-react";
+import { DEFAULT_CATEGORIES } from "../utils/categories";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import CustomDropdown from "./CustomDropdown";
 import ConfirmDialog from "./ConfirmDialog";
@@ -54,7 +55,7 @@ function EditExpenseModalContent({ expense, onSave, onClose, categories = [], de
   const categoryOptions =
     categories.length > 0
       ? categories
-      : ["Food", "Transport", "Shopping", "Bills", "Entertainment", "Health", "Education", "Housing", "Work", "Other"];
+      : DEFAULT_CATEGORIES;
 
   return (
     <div

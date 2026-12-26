@@ -42,11 +42,22 @@ import {
   TrendingUp,
   KeyRound,
   RotateCcw,
+  Tv,
+  Landmark,
 } from 'lucide-react';
 
 export const CategoryIcons = {
   Food: <Utensils size={18} />,
+  Groceries: <ShoppingCart size={18} />,
   Transport: <Car size={18} />,
+  Travel: <Plane size={18} />,
+  Subscriptions: <Tv size={18} />,
+  "Personal Care": <Scissors size={18} />,
+  Kids: <Baby size={18} />,
+  Pets: <PawPrint size={18} />,
+  "Gifts & Donations": <Gift size={18} />,
+  "Loans & EMI": <Landmark size={18} />,
+  Savings: <PiggyBank size={18} />,
   Shopping: <ShoppingBag size={18} />,
   Other: <MoreHorizontal size={18} />,
   All: <LayoutGrid size={18} />,

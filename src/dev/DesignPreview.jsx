@@ -9,6 +9,8 @@ import { ThemeProvider } from "../contexts/ThemeContext";
 import { AuthProvider } from "../contexts/AuthContext";
 import { ToastProvider } from "../contexts/ToastContext";
 import Sidebar from "../components/Sidebar";
+import VaultFooter from "../components/VaultFooter";
+import { DEFAULT_CATEGORIES } from "../utils/categories";
 import Dashboard from "../pages/Dashboard";
 import Expenses from "../pages/Expenses";
 import Reports from "../pages/Reports";
@@ -24,12 +26,14 @@ import "../App.css";
 import "../styles/Auth.css";
 import "../styles/app-shell.css";
 import "../styles/studio.css";
+import "../styles/vault.css";
 
 const params = new URLSearchParams(window.location.search);
 const page = params.get("page") || "dashboard";
 const isEmpty = params.has("empty");
+const isStress = params.has("stress"); // long names, huge amounts, every category
 
-const CATEGORIES = ["Food", "Transport", "Shopping", "Bills", "Entertainment", "Health", "Education", "Housing", "Work", "Other"];
+const CATEGORIES = DEFAULT_CATEGORIES;
 const now = new Date();
 const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -61,6 +65,14 @@ const expenses = isEmpty
         id: `p${i}`, name, amount: Math.round(amount * (0.8 + (i % 4) * 0.12)), category, date: day(d, pym),
       })),
     ];
+if (isStress) {
+  CATEGORIES.forEach((category, i) =>
+    expenses.push({
+      id: `s${i}`, name: `A very long description for ${category} bought at Shri Krishna Superstore`, category,
+      amount: 1234567.89 / (i + 1), date: day(1 + (i % Math.min(now.getDate(), 6))), isRecurring: i % 3 === 0,
+    })
+  );
+}
 const incomes = isEmpty
   ? []
   : [
@@ -92,6 +104,7 @@ function Shell() {
       <Sidebar />
       <AIAssistant expenses={expenses} addExpense={noop} categories={CATEGORIES} currency="₹" />
       <main className="main-content">{pageEl}</main>
+      <VaultFooter />
       {page === "onboarding" && (
         <OnboardingWizard email="asha@example.com" defaultCategories={CATEGORIES} onFinish={noop} />
       )}
