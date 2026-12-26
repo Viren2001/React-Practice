@@ -2,7 +2,7 @@ import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 import { getCategoryIcon } from "../utils/categoryIcons";
-import { MicroSparkline } from "./TelemetryStrip";
+import MicroSparkline from "./MicroSparkline";
 import { CategoryVarianceSkeleton } from "./Skeleton";
 import { DURATION, EASE } from "../utils/motionPresets";
 

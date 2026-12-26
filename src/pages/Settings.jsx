@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useBlocker } from "react-router-dom";
 import CustomDropdown from "../components/CustomDropdown";
+import Combination from "../components/Combination";
 import PageHeader from "../components/PageHeader";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { SettingsGridSkeleton } from "../components/Skeleton";
@@ -239,39 +241,11 @@ function Settings({
   };
 
   return (
-    <div className="page-container">
+    <div className="page-container vault-page">
       <PageHeader
         eyebrow="Settings"
         title={["Make it", "yours."]}
         subtitle="Your budget, category limits, currency, alerts and account, all in one place."
-        actions={
-          <AnimatePresence>
-            {isDirty && (
-              <motion.div
-                initial={{ opacity: 0, y: -4, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -4, scale: 0.96 }}
-                transition={{ duration: DURATION.fast, ease: EASE.out }}
-                style={{
-                  background: "var(--warning-soft)",
-                  color: "var(--warning)",
-                  padding: "8px 14px",
-                  borderRadius: "var(--radius-md)",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  border: "1px solid rgba(154, 91, 12, 0.25)",
-                }}
-                role="status"
-              >
-                <AlertCircle size={15} aria-hidden="true" />
-                <span>Unsaved changes</span>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        }
       />
 
       {syncError && (
@@ -292,7 +266,21 @@ function Settings({
       {!isSettingsLoaded ? (
         <SettingsGridSkeleton />
       ) : (
-        <div className="settings-grid content-reveal">
+        <>
+          <Combination
+            budget={monthlyBudget}
+            setBudget={(value) => {
+              setMonthlyBudget(value);
+              setBudgetError("");
+            }}
+            alertThreshold={alertThreshold}
+            setAlertThreshold={setAlertThreshold}
+            currency={currency}
+            setCurrency={setCurrency}
+            isDarkMode={isDarkMode}
+            toggleTheme={toggleTheme}
+          />
+          <div className="settings-grid content-reveal">
           {/* Profile Card */}
           <div className="card card-static">
             <div className="settings-card-header">
@@ -520,26 +508,6 @@ function Settings({
                 ))}
               </div>
 
-              <div style={{ marginTop: "12px", display: "flex", justifyContent: "flex-end" }}>
-                <button
-                  type="button"
-                  onClick={handleSave}
-                  className={isDirty ? "btn-primary" : "btn-secondary"}
-                  disabled={!isDirty || isSaving}
-                >
-                  {isDirty ? (
-                    <>
-                      <Save size={16} aria-hidden="true" />
-                      <span>{isSaving ? "Saving..." : "Save preferences"}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check size={16} aria-hidden="true" />
-                      <span>Saved</span>
-                    </>
-                  )}
-                </button>
-              </div>
             </div>
           </div>
 
@@ -628,7 +596,30 @@ function Settings({
               </div>
             </div>
           </div>
-        </div>
+          </div>
+        </>
+      )}
+
+      {createPortal(
+        <AnimatePresence>
+          {isDirty && (
+            <motion.div
+              className="save-bar"
+              role="status"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 16 }}
+              transition={{ duration: DURATION.fast, ease: EASE.out }}
+            >
+              <span>Unsaved changes</span>
+              <button type="button" className="btn-primary" onClick={handleSave} disabled={isSaving}>
+                <Save size={16} aria-hidden="true" />
+                <span>{isSaving ? "Saving..." : "Save preferences"}</span>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
       )}
 
       <ConfirmDialog

@@ -38,7 +38,7 @@ export const chatWithAI = async (message, expenses, currency = "₹") => {
 
 /** Parses a sentence into an expense, or returns null if it could not be read. */
 export const parseExpense = async (text, categories = []) => {
-  if (isDemoMode) return sanitizeParsedExpense(parseExpenseOffline(text), categories);
+  if (isDemoMode) return sanitizeParsedExpense(parseExpenseOffline(text, categories), categories);
 
   try {
     const raw = await callAI({ action: "parseExpense", text, categories, today: getLocalDate() });

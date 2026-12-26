@@ -5,13 +5,12 @@ import {
   modalOverlay,
   modalContent,
 } from "../utils/motionPresets";
-import PageHeader from "../components/PageHeader";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { useNavigate } from "react-router-dom";
 import MonthSelector from "../components/MonthSelector";
 import EmptyState from "../components/EmptyState";
 import { ExpenseListSkeleton } from "../components/Skeleton";
-import TelemetryStrip from "../components/TelemetryStrip";
+import VaultHero from "../components/VaultHero";
 import CumulativeForecastChart from "../components/CumulativeForecastChart";
 import ExecutiveBriefCard from "../components/ExecutiveBriefCard";
 import CategoryVarianceMatrix from "../components/CategoryVarianceMatrix";
@@ -142,38 +141,7 @@ function Dashboard({
   }, [expenses, month, effectiveBudget, categoryBudgets, currency, isExpensesLoaded]);
 
   return (
-    <div className="page-container">
-      <PageHeader
-        eyebrow="Overview"
-        title={headerTitle}
-        subtitle={
-          isCurrentMonth
-            ? "What you have spent, what is left, and where the month is heading."
-            : `How ${periodLabel} went, category by category.`
-        }
-        actions={
-          <div className="dashboard-header-actions">
-            <div className="dashboard-month-wrap" style={{ zIndex: 50 }}>
-              <MonthSelector
-                value={month}
-                onChange={setMonth}
-                options={[{ label: "All time", value: "All" }]}
-              />
-            </div>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => exportToCSV(expenses, month)}
-              disabled={periodExpenses.length === 0}
-              title="Download this period as a CSV file"
-            >
-              <Download size={15} aria-hidden="true" />
-              <span>Export CSV</span>
-            </button>
-          </div>
-        }
-      />
-
+    <div className="page-container vault-page">
       {syncError && (
         <div className="status-banner status-banner-error" role="alert">
           <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
@@ -189,8 +157,26 @@ function Dashboard({
         </div>
       )}
 
-      {/* 5-Column KPI Telemetry Strip */}
-      <TelemetryStrip
+      <VaultHero
+        title={headerTitle}
+        controls={
+          <>
+            <MonthSelector value={month} onChange={setMonth} options={[{ label: "All time", value: "All" }]} />
+            <button
+              type="button"
+              className="vh-icon-btn"
+              onClick={() => exportToCSV(expenses, month)}
+              disabled={periodExpenses.length === 0}
+              title="Download this period as a CSV file"
+              aria-label="Export CSV"
+            >
+              <Download size={17} aria-hidden="true" />
+            </button>
+          </>
+        }
+        expenses={expenses}
+        month={month}
+        periodLabel={periodLabel}
         isLoaded={isExpensesLoaded}
         currency={currency}
         intel={intel}

@@ -1,0 +1,22 @@
+/** Spending categories every account has. "Other" stays last. */
+export const DEFAULT_CATEGORIES = [
+  "Food",
+  "Groceries",
+  "Transport",
+  "Travel",
+  "Shopping",
+  "Bills",
+  "Subscriptions",
+  "Entertainment",
+  "Health",
+  "Personal Care",
+  "Education",
+  "Housing",
+  "Kids",
+  "Pets",
+  "Gifts & Donations",
+  "Loans & EMI",
+  "Savings",
+  "Work",
+  "Other",
+];
